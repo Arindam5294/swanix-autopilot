@@ -49,3 +49,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-11-28 20:51 NO  (1 check) 'Rubius discovers SECRET Easter egg in GTA 6 🤯 #shorts': length 6s is outside 8-60s
 - 2026-11-28 21:57 NO  (1 check) 'Techno Gamerz ka GTA 6 mein FIRST mission 😱 #shorts': length 8s is outside 8-60s
 - 2026-11-28 22:50 NO  (1 check) 'HasanAbi was NOT ready for GTA 6 😭 #shorts': length 8s is outside 8-60s
+- 2026-11-29 09:32 NO  (1 check) 'shroud loses it in GTA 6 😭 #shorts': length 7s is outside 8-60s
