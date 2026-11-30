@@ -1,67 +1,79 @@
-# THUMBNAILS.md — GTA 6 Clips Channel Playbook
+# THUMBNAILS.md
 
-## Title Patterns (fill-in-the-blank + real example)
+## Title patterns
 
-| Template | Example from Data |
-|---|---|
-| **Finally We [ACTION] Our [ITEM] For GTA 6 😍** | Finally We BOOTED Our PS5 For GTA 6 😍 |
-| **[NUMBER] [ADJECTIVE] Things In GTA 6 That Were NOT In GTA 5** | 15 CRAZY Features In GTA 6 That Were NOT In GTA 5 |
-| **[NUMBER] THINGS You NEED To Do On DAY 1 In GTA 6** | 12 THINGS You NEED To Do On DAY 1 in GTA 6 |
-| **Don't [ACTION] GTA 6 Without Knowing THIS 💀** | Don't Buy GTA 6 Without Knowing THIS 💀 |
-| **GTA 6 [MECHANIC] Works Differently To GTA 5** | Robbing Stores in GTA 6 Works Differently To GTA 5 |
-| **GTA 6 Is More [GAME] Than You Think** | GTA 6 Is More Red Dead 2 Than You Think |
-| **How To [SPECIFIC ACTION] In GTA 6** | How To Steal A Jet From The Military Base In GTA 6 |
-| **[NUMBER]+ THINGS You NEED To Know Before You Play GTA 6** | 200+ THINGS You NEED To Know Before You Play GTA 6 |
+1. **`[Mom / We] [Bought / BOOTED] [Hardware] For GTA 6 [Emoji]`**  
+   *Real Example:* `Finally Mom Bought Us PS5 For GTA 6 🤩` (1222.2x)
 
----
+2. **`GTA 6 Can Do Things We Never Imagined in GTA 5` / `[Action] in GTA 6 Works Differently To GTA 5`**  
+   *Real Example:* `Robbing Stores in GTA 6 Works Differently To GTA 5` (34.1x)
 
-## Thumbnail Rules
+3. **`[X] CRAZY/INSANE [Features/Details] In GTA 6 That Were NOT In GTA 5`**  
+   *Real Example:* `15 CRAZY Features In GTA 6 That Were NOT In GTA 5` (164.4x)
 
-**Big Text (1–3 words, high contrast):**
-- FINALLY / NEW / PS5 / TV / MAP / DAY 1 / COPS / VS / FIRST / 15 / 200+
-- Use **GTA 6 pink/teal** on black or **yellow/red** on dark gameplay stills
+4. **`[X] THINGS From GTA 5 You WON'T Be Able To Do In GTA 6`**  
+   *Real Example:* `15 THINGS From GTA 5 You WON'T Be Able To Do In GTA 6` (110.6x)
 
-**Faces / Expressions:**
-- Shocked (😱), hyped (😎🤩), laughing (😂💀), mind-blown (🤯) — **creator face or character close-up**
-- Roblox avatar faces for animation shorts
+5. **`[X] Things You NEED To Know Before [Playing/Day 1 in] GTA 6`**  
+   *Real Example:* `5 Things You NEED To Know Before Playing GTA 6 🤯` (24.7x)
 
-**Arrows / Circles / Callouts:**
-- Red arrow → new TV/PS5 unboxing
-- Circle + "NEW" badge on map differences
-- Side-by-side split (GTA 5 left | GTA 6 right) with "VS" center
-- Numbered badges (1, 2, 3…) for listicles
+6. **`Don't [Action] GTA 6 Without [Knowing/Doing] THIS`**  
+   *Real Example:* `Don't Buy GTA 6 Without Knowing THIS 💀` (20.8x)
 
-**Picture Content:**
-- **Shorts:** Vertical gameplay clip (combat, driving, map zoom) + facecam inset
-- **Longs:** High-res trailer frame or captured 4K gameplay — Lucia/Jason close-up, Vice City skyline, map overlay, or console/TV unboxing shot
-- **Animations:** Roblox thumbnail style — bright, exaggerated poses, "CHICKEN GUARDIAN" branding
+7. **`GTA 5 vs GTA 6 - [Topic] Comparison`**  
+   *Real Example:* `GTA 6 vs GTA 5 - DETAIL Comparison` (12.6x)
+
+8. **`How to [Romance / Steal / Unfog] [Character / Item] in GTA 6`**  
+   *Real Example:* `How to Romance Lucia in GTA 6... 😉` (15.2x)
 
 ---
 
-## Words That Win (15)
+## Thumbnail rules
 
-FINALLY · NEW · PS5 · MAP · DAY 1 · COPS · VS · FIRST · CRAZY · NEED · WON'T · DIFFERENT · LAUNCH · STEAL · ROBLOX
-
----
-
-## Lengths (Copy These Medians)
-
-| Format | Target Length | Why |
-|---|---|---|
-| **Shorts** | **28 s** (median) | Data cluster: 15–53 s; >60 s drops retention |
-| **Longs** | **11–12 min** (≈692 s median) | Sweet spot: 68 s–18 min; 33 k s stream is outlier |
-
-> **Rule:** Shorts ≤ 60 s hard cap. Longs 8–15 min for listicles/guides; 60–90 s for "Finally…" reaction vids.
+* **Big 1–3 Words (Text Overlay):** Use bold, punchy text like `PS5 GOT!`, `DON'T BUY`, `DAY 1`, `GTA 5 VS 6`, or `SECRET`.
+* **Colors:** High-contrast yellow/white text with dark drop-shadows. Incorporate neon pink and cyan (Vice City theme) or bright red for warning videos.
+* **Faces / Arrows / Circles:** 
+  * Exaggerated, excited facial expressions (especially for IRL PS5/TV setup videos).
+  * Bright red circles or red/green pointing arrows to highlight specific in-game detail differences.
+* **Image Composition:**
+  * **IRL / Hardware Hype (Top Performer):** Show the real PS5 box or massive TV frame next to a happy family member/creator.
+  * **Comparison Videos:** Side-by-side split screen comparing GTA 5 (left) vs GTA 6 (right).
+  * **Listicles:** Show Lucia, dynamic police mechanics, or map elements with bold warning markers.
 
 ---
 
-## Avoid (Flops / Spam Signals)
+## Words that win
 
-- **Pure tag titles** — `#gta #gta6 #shorts` (ratio drops 71× → 7× across repeats)
-- **"Gameplay GTA VI" / "GTA VI Gameplay"** generic — low CTR unless *actual* new footage
-- **Misleading "Gameplay" on Roblox animations** — audience backlash in comments
-- **Non-English only titles** without localized thumbnail (e.g., *Lançamento GTA 6* 8.3×)
-- **Clickbait without payoff** — "Unrealistic !!!!!" (8.3×) vs. specific claim "One Mission = 2 Hours" (8.3× but higher trust)
-- **Overused "vs" without visual split** — thumbnail must show side-by-side proof
+1. `PS5`
+2. `Mom`
+3. `NEW TV`
+4. `GTA 5 vs GTA 6`
+5. `NEED To Know`
+6. `WON'T Be Able To`
+7. `NOT In GTA 5`
+8. `CRAZY`
+9. `INSANE Details`
+10. `DAY 1`
+11. `Works Differently`
+12. `DON'T Buy`
+13. `Before You Play`
+14. `Romance Lucia`
 
-_Updated 2026-11-23 from 113 outliers._
+---
+
+## Lengths
+
+* **Shorts Median:** `29s`  
+  * *Copy strategy:* Target **25s–35s** for quick comparisons, pranks, or rapid detail reveals.
+* **Long Median:** `690s` (~11.5 minutes)  
+  * *Copy strategy:* Target **600s–800s (10–13 minutes)** for curated listicles (`15 Things...`, `50 Details...`). Avoid ultra-long, unedited 1-2 hour raw walkthroughs as focused 10-minute listicles vastly outperform them.
+
+---
+
+## Avoid
+
+* **Generic Hashtag Titles:** Videos titled only `#gta #gta6 #shorts` underperform compared to videos with clear visual hooks.
+* **Standard Let's Play / Episodic Formats:** Videos titled `GTA 6 - Part 1` or `Part 2` perform significantly worse (6.8x–9.0x) than breakdown, comparison, and IRL hype videos (100x–1200x+).
+* **Fake Mod Gimmicks:** Out-of-place clickbait like `Red Hulk In GTA 6` severely underperforms compared to real GTA 5 vs GTA 6 mechanics.
+
+_Updated 2026-11-30 from 105 outliers._
