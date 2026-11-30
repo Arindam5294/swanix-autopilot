@@ -1,7 +1,7 @@
 {
  "firstHeight": 969349,
- "lastHeight": 978211,
- "blocksIndexed": 8863,
+ "lastHeight": 978214,
+ "blocksIndexed": 8866,
  "timeline": [
   {
    "from": 969349,
@@ -1228,16 +1228,16 @@
   {
    "from": 978199,
    "to": 978248,
-   "reward": 7
+   "reward": 8
   }
  ],
  "dupCommitments": 0,
  "posContiguous": true,
  "heightsMonotonic": true,
- "uniqueTxids": 9154,
+ "uniqueTxids": 9155,
  "maxNotesPerTx": 80,
  "notesPerTxHist": {
-  "1": 7566,
+  "1": 7567,
   "2": 673,
   "5": 324,
   "3": 237,
@@ -1279,23 +1279,11 @@
   "62": 1,
   "37": 1
  },
- "notes": 14892,
- "nullifiers": 11662,
+ "notes": 14893,
+ "nullifiers": 11663,
  "unspentNotes": 3230,
  "spentPct": 78.3,
  "rootHistory": [
-  {
-   "h": 978111,
-   "leaves": 14868
-  },
-  {
-   "h": 978112,
-   "leaves": 14868
-  },
-  {
-   "h": 978113,
-   "leaves": 14868
-  },
   {
    "h": 978114,
    "leaves": 14868
@@ -1687,11 +1675,23 @@
   {
    "h": 978211,
    "leaves": 14892
+  },
+  {
+   "h": 978212,
+   "leaves": 14893
+  },
+  {
+   "h": 978213,
+   "leaves": 14893
+  },
+  {
+   "h": 978214,
+   "leaves": 14893
   }
  ],
- "rootChanges": 12,
+ "rootChanges": 13,
  "rootLeavesMatchNotes": true,
- "latestRoot": "15882530548199307804394945724066437864881953739853287869804260148343748909561",
+ "latestRoot": "7359523095721030356340262975990754304660302421021909541215879787750289183303",
  "mintOutOfRange": 0,
  "unmintedIds": [
   1612,
@@ -2410,7 +2410,7 @@
  "soldOrClaimedNfSpent": 6100,
  "soldOrClaimedTotal": 6100,
  "activeNfAlreadySpent": 97,
- "btcTipHeight": 978211,
+ "btcTipHeight": 978214,
  "indexerLagBlocks": 0,
  "anonymitySet": 3230,
  "noteKinds": {
@@ -2418,7 +2418,7 @@
   "claim": 2739,
   "transfer": 551,
   "buy": 3361,
-  "reward": 4914
+  "reward": 4915
  },
  "activeListingAgeBuckets": {
   "<1 day": 2,
@@ -2431,53 +2431,41 @@
   {
    "assetId": 2914,
    "height": 969649,
-   "ageBlocks": 8562,
+   "ageBlocks": 8565,
    "lockTxid": "789fe1147b57db99b7e10183e37c591b00eeddf266eb983475ab42417a764687",
    "lockValue": 330
   },
   {
    "assetId": 3106,
    "height": 970316,
-   "ageBlocks": 7895,
+   "ageBlocks": 7898,
    "lockTxid": "0c3584c38489e0c7f79684748ab304f5aa05498cd67115da06ef31128d3e030d",
    "lockValue": 330
   },
   {
    "assetId": 577,
    "height": 970614,
-   "ageBlocks": 7597,
+   "ageBlocks": 7600,
    "lockTxid": "28518afc197e70a1786bee01871d8bdbc0eb575acd1e3682258e9cedf0794976",
    "lockValue": 330
   },
   {
    "assetId": 2241,
    "height": 970636,
-   "ageBlocks": 7575,
+   "ageBlocks": 7578,
    "lockTxid": "d13d4a3681006e7a680c057d672c1120379a881e4b18739a5ebbff90f51bcda3",
    "lockValue": 330
   },
   {
    "assetId": 868,
    "height": 970672,
-   "ageBlocks": 7539,
+   "ageBlocks": 7542,
    "lockTxid": "7a9bee9da9f439dc2310b3065e6a03fbd4a4842c6955851f83334ddb4bb2b2ca",
    "lockValue": 330
   }
  ],
- "medianActiveAgeBlocks": 2796,
+ "medianActiveAgeBlocks": 2799,
  "history": [
-  {
-   "time": "2026-11-27 07:00 UTC",
-   "height": 977771,
-   "notes": 14550,
-   "nullifiers": 11319,
-   "passed": 9,
-   "total": 9,
-   "sha256": "045bba3d265d22366cd08db1db46e52fc199bd5894a4a37af92e61ac8e7f5667",
-   "anomalies": [],
-   "anonymitySet": 3231,
-   "lag": 0
-  },
   {
    "time": "2026-11-27 07:15 UTC",
    "height": 977774,
@@ -5345,6 +5333,18 @@
    "anomalies": [],
    "anonymitySet": 3230,
    "lag": 0
+  },
+  {
+   "time": "2026-11-30 17:15 UTC",
+   "height": 978214,
+   "notes": 14893,
+   "nullifiers": 11663,
+   "passed": 9,
+   "total": 9,
+   "sha256": "569b61a1404385849cc1244eef7a2df5ad4ac91f20afe579f4bd7488d9208dd2",
+   "anomalies": [],
+   "anonymitySet": 3230,
+   "lag": 0
   }
  ],
  "passStreak": 240,
@@ -5359,12 +5359,12 @@
   "soldHaveTxid": true,
   "claimedHaveTxid": true
  },
- "reportSha256": "62334bb3cbd34201d9abfc9b53762066ca0671b1b6c9e527ea2b17e94b024378",
+ "reportSha256": "569b61a1404385849cc1244eef7a2df5ad4ac91f20afe579f4bd7488d9208dd2",
  "reportCore": {
-  "lastHeight": 978211,
-  "notes": 14892,
-  "nullifiers": 11662,
-  "latestRoot": "15882530548199307804394945724066437864881953739853287869804260148343748909561",
+  "lastHeight": 978214,
+  "notes": 14893,
+  "nullifiers": 11663,
+  "latestRoot": "7359523095721030356340262975990754304660302421021909541215879787750289183303",
   "dupCommitments": 0,
   "rootLeavesMatchNotes": true,
   "soldOrClaimedNfSpent": 6100,
@@ -5391,10 +5391,10 @@
    "claimedHaveTxid": true
   }
  },
- "generatedAt": "2026-11-30 17:00 UTC",
+ "generatedAt": "2026-11-30 17:15 UTC",
  "anomalyLog": [],
  "pieceIndex": {
-  "asOf": 978211,
+  "asOf": 978214,
   "cols": [
    "mintedCount",
    "activeListings",
@@ -5410,10 +5410,10 @@
   "algorithm": "Ed25519",
   "publicKey": "9d474a1e0e9def90ea4ce04d35eb3ad5ff3263735eb22fe37bd63451849dbedb",
   "signedMessage": "reportSha256 (UTF-8 hex string)",
-  "signature": "1f9402cb9e4c3e41673f3ea569ca3fca9766f004382f388c6ae1fe96651e26eb00d5af950a0ad18f9b7f008afdd8a4d66bf3b7bed76e9ebd253d7a46572f3b06",
-  "reportHeight": 978211,
+  "signature": "bd1abf9b1dbf525bda77fc79f5f30662d0fad3ab6f05af4832a2237af512d7c12c53943d6a3512234bad1388ac20cbff10212fa03606469840ec0a4fa1601404",
+  "reportHeight": 978214,
   "otsPending": true,
-  "otsLatestBase64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEIYjNLs8vTQgHZq/ybU3YgZsoGcbG2yeUn6isX6UsCQ3jwEP7MjXHFOMnhf670JYwqBE0I//AILNmZiWJUOjsI8BB++MofY4xAVUm9eoOjLT+zCPAgPwWCU0/3AlOtsmB2vw/DCY60EcC40TfqCP9vNu2166UI8CCll2n2ieJOar5CCUuEFAoyN9YlHmaRlb7Vrc5MQST38AjwINm8abbAFJFcjGKPcVVO+SxiZGfRK4uvq1zkTW/q7XfNCPEEaw2ruvAIfUMTsTAujS0Ag9/jDS75DI4uLWh0dHBzOi8vYWxpY2UuYnRjLmNhbGVuZGFyLm9wZW50aW1lc3RhbXBzLm9yZ//wCEjUpGSZYUEfCPAgnPRyPyKUPgP7BILFQ/c/qG6bY5Gf+OztIHMHjz+/vA8I8CDvUv5jH19fSrCMyMqcsH8kBydBt2fBjMMaTHW+yNuLXQjwIDfIwrL0ia7bQ1wuWM6irMEAxSNYS2YTUGwqJhPwgkLqCPAQKuMPDko1zq1rl3tWhZ5tYAjwICbLCqErrZPgnnRmHbcKaON5RkKrgnHDCF38FxHwq6V7CPEgCZ+kEQRyspRj6J5S+O8MIMtCy2sOrCu9dWz7DaPcSzMI8CCDZRD4H4ndcTrNzjozKkkg4o1bJHj4vQlE9/5qfpwHYgjxBGsNq7rwCJzFXTQA3rvWAIPf4w0u+QyOLCtodHRwczovL2JvYi5idGMuY2FsZW5kYXIub3BlbnRpbWVzdGFtcHMub3Jn//AQgHELNtiBgNK182dCOR+fTQjxIJ4BnKpnpzLNvE3kAK1eRhnn1jI1O0oPzNDjxplI7ZQRCPEgIX5nuG6dasiMoqEie3C+MwY7xoZMVSDzR+cUZCowwfUI8CDqPXnup5hEMxvtOVm5kvaVNF4Yat/3QTpc4IcnjASH5QjwIHjEtdTAHk48os8TAFJkfhHc0kZG1tvBbHryE/JlcpUaCPEgT7BO/hAibJPFIMj9ljI///DnNOtpu4y2OogvXIdhVWQI8SBlUJF9Vwr7zi3jkxbbLb4gsk5FTyvKnvjI0tWEruAingjxBGsNq7nwCFT89vdjTykDAIPf4w0u+QyOKShodHRwczovL2Zpbm5leS5jYWxlbmRhci5ldGVybml0eXdhbGwuY29t8BDQFJuQ7w+Zn8vJb+eTWEWCCPEgTpj+11QcotNezfvqJu89Bmv38f4ZZKvCEON1r4SX8KMI8CBfRPI1UuWmtf75PSl90QqAkV/Wmu3VyAxgOXsNN3t3rQjwIAnBjrNa675fjYKup4R+mEY6ky1+NOqWzmeFimjowWSsCPEEaw2rufAIPuaUasuU6A0Ag9/jDS75DI4jImh0dHBzOi8vYnRjLmNhbGVuZGFyLmNhdGFsbGF4eS5jb20=",
+  "otsLatestBase64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEIVpthoUBDhYScwSRO73ot9a1KyR8gr+V59L10iNkgjdLwEMzKxMOBgawnRkFqGCs8618I//AIMNGDy1Ut9NII8BDSFzYQITziiBzjbFzTKgFFCPEgKnwbdmOe0BPRpWWmGyUDwh0krxXCv33r5hLKJzTEe/4I8CDSk3EGimH1s6yoHxUYAVpgHss8wVYSffqFEMVkqFkN0QjxBGsNr0LwCIAWJf7YzQWrAIPf4w0u+QyOLi1odHRwczovL2FsaWNlLmJ0Yy5jYWxlbmRhci5vcGVudGltZXN0YW1wcy5vcmf/8BBZtlJXGpfCIw1i60x47WhcCPAgAsPagtLDp4aAAp+ftCfD7lskOT8OXU5o+xuI2IwL2f0I8CCm2sQnpPTYtS2iiY34wMNlgyx62G3clY+VgOxBbN8RkwjxIL1w1VI2wg29AnODHYA7+7XupbgxXgsg2upHuLUp3hxLCPEEaw2vQvAIQl3o5H4OAhUAg9/jDS75DI4jImh0dHBzOi8vYnRjLmNhbGVuZGFyLmNhdGFsbGF4eS5jb23/8BCx7HZalBdQGV8SXHuaB91tCPEgLe4J72jI5HmmLcRjO6WtolNxkjJISKqTQuxhPUPDsQYI8SBleWVQS6Z7/kwSaDDTfmUgiaPF+mAemSZ6F0+DxfCmXQjxIKZhSOAFq3Xo7vpLEG8VrSCurLRFcXZL/jW3vfKVkfqlCPAgC9sx4u7KOnBKp/lI2g8N1zQTfH731+kzCRqvFUd/RE8I8SCC05/eoAEdpefHjW4XRzUSYsfmQQYX2jMCdjucWx1mfAjwIP9T6u17dMMsRkQY/jSvSVTf22D70dyMlzeXXzPCaTMyCPAgQKs0Vvj6ekRoxoXaP1MpYnguNbUmJ5L0wQNK4d56qa8I8QRrDa9D8AiL61l6t2mdwACD3+MNLvkMjikoaHR0cHM6Ly9maW5uZXkuY2FsZW5kYXIuZXRlcm5pdHl3YWxsLmNvbfAIw+eWRwi7n1sI8SD51ZSXSFu3+1SNWNMYGKh1DYGJf7EQTYVXSuCVoE+3DAjwEBfdnWkk2H1Ys6Xg9sOHQf0I8SDCdRYnXKaDXZA5FbH0Tp+zBkVziwxb2I+4m4dJTQDeSgjxIDEDNRnH9lnS/jcPn2WJA/0hKJq9a2jTb8lQiia1u9D/CPEEaw2vQvAI7RXeHdeZz60Ag9/jDS75DI4sK2h0dHBzOi8vYm9iLmJ0Yy5jYWxlbmRhci5vcGVudGltZXN0YW1wcy5vcmc=",
   "confirmed": {
    "reportHeight": 978204,
    "bitcoinBlock": 978206,
