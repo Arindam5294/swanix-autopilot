@@ -20,7 +20,12 @@ jobs:
         with: { python-version: "3.12" }
       - name: Test alert
         if: ${{ github.event.inputs.test == 'yes' }}
-        run: python -c "import sys;sys.path.insert(0,'ismt');import ismt_watch as w;w.tg('sendMessage',text='🚨');w.tg('sendMessage',parse_mode='HTML',text='🔴🔴🔴🔴🔴🔴🔴🔴\n<b>🚨 TEST: ISMT WATCH CHALU HAI 🚨</b>\n🔴🔴🔴🔴🔴🔴🔴🔴')"
+        run: |
+          python - <<'PY'
+          import sys; sys.path.insert(0, "ismt"); import ismt_watch as w
+          w.tg("sendMessage", text="🚨")
+          w.tg("sendMessage", parse_mode="HTML", text="🔴🔴🔴🔴🔴🔴🔴🔴\n<b>🚨 TEST - ISMT WATCH CHALU HAI 🚨</b>\n🔴🔴🔴🔴🔴🔴🔴🔴")
+          PY
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -28,4 +33,5 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      - run: python common/gitsave.py "ismt: seen" --mirror ismt/seen.json
+      - name: Save seen list
+        run: python common/gitsave.py "ismt seen" --mirror ismt/seen.json
