@@ -1,0 +1,31 @@
+name: ISMT notice watch
+on:
+  schedule:
+    - cron: "30 */3 * * *"    # har 3 ghante
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test alert bhejo (yes)"
+        default: "no"
+permissions:
+  contents: write
+concurrency: { group: ismt-watch, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Test alert
+        if: ${{ github.event.inputs.test == 'yes' }}
+        run: python -c "import sys;sys.path.insert(0,'ismt');import ismt_watch as w;w.tg('sendMessage',text='🚨');w.tg('sendMessage',parse_mode='HTML',text='🔴🔴🔴🔴🔴🔴🔴🔴\n<b>🚨 TEST: ISMT WATCH CHALU HAI 🚨</b>\n🔴🔴🔴🔴🔴🔴🔴🔴')"
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - run: python ismt/ismt_watch.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - run: python common/gitsave.py "ismt: seen" --mirror ismt/seen.json
