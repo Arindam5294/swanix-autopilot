@@ -60,3 +60,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-02 11:25 NO  (1 check) 'shroud loses it in GTA 6 😭 #shorts': length 4s is outside 8-60s
 - 2026-12-02 12:43 NO  (1 check) 'Speed ka GTA 6 mein Vice City explore 😭 #shorts': length 8s is outside 8-60s
 - 2026-12-02 23:39 NO  (1 check) 'HasanAbi reaches GTA 6 FINAL CHAPTER 😭 #shorts': length 6s is outside 8-60s
+- 2026-12-03 15:34 NO  (1 check) 'egorkreed reaches GTA 6 FINALE 🏁 #shorts': length 6s is outside 8-60s
