@@ -64,3 +64,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-04 03:11 NO  (1 check) 'Jynxzi loses it in GTA 6 😳 #shorts': length 5s is outside 8-60s
 - 2026-12-04 09:05 NO  (1 check) 'Jynxzi loses it in GTA 6 😭 #shorts': length 6s is outside 8-60s
 - 2026-12-04 21:15 NO  (1 check) 'Tminnzy was EATING GOOD in GTA 6 🍽️ #shorts': length 6s is outside 8-60s
+- 2026-12-04 22:11 NO  (1 check) 'Tminnzy was EATING GOOD in GTA 6 🍽️ #shorts': length 8s is outside 8-60s
