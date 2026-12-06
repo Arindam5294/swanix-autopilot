@@ -68,3 +68,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-05 09:52 NO  (1 check) 'Tminnzy spotted THIS in GTA 6 🍽️ #shorts': length 7s is outside 8-60s
 - 2026-12-05 20:57 NO  (1 check) 'Tminnzy caught an NPC EATING GOOD in GTA 6 🍽️ #shorts': length 6s is outside 8-60s
 - 2026-12-06 09:33 NO  (1 check) 'shroud switches to FIRST PERSON in GTA 6 😳 #shorts': length 5s is outside 8-60s
+- 2026-12-06 21:10 NO  (1 check) 'Shroud gets rich in GTA 6 💰 #shorts': length 8s is outside 8-60s
