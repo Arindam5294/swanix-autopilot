@@ -1,79 +1,53 @@
 # THUMBNAILS.md
 
-## Title patterns
+## Title Patterns
 
-1. **`[Mom / We] [Bought / BOOTED] [Hardware] For GTA 6 [Emoji]`**  
-   *Real Example:* `Finally Mom Bought Us PS5 For GTA 6 🤩` (1222.2x)
+1. **[Verb] [Object] For GTA 6** — *"We Bought a NEW TV For GTA 6 😎"*
+2. **Finally [Past Tense Verb] For GTA 6** — *"Finally Mom Bought Us PS5 For GTA 6 🤩"*
+3. **[Number] [Adjective] [Thing] In GTA 6 That [Result]** — *"15 CRAZY Features In GTA 6 That Were NOT In GTA 5"*
+4. **GTA 5 vs GTA 6 [Noun]** — *"GTA 5 vs GTA 6 Cops😭"*
+5. **[Number] THINGS You NEED To Know Before [Verb] GTA 6** — *"5 Things You NEED To Know Before Playing GTA 6 🤯"*
+6. **Don't Buy GTA 6 Without Knowing THIS** — *"Don't Buy GTA 6 Without Knowing THIS 💀"*
+7. **How to [Verb] [Noun] in GTA 6** — *"How to Romance Lucia in GTA 6... 😉"*
+8. **GTA 6 [Verb] Differently To GTA 5** — *"Stealing Cars in GTA 6 Works Differently to GTA 5"*
 
-2. **`GTA 6 Can Do Things We Never Imagined in GTA 5` / `[Action] in GTA 6 Works Differently To GTA 5`**  
-   *Real Example:* `Robbing Stores in GTA 6 Works Differently To GTA 5` (34.1x)
+## Thumbnail Rules
 
-3. **`[X] CRAZY/INSANE [Features/Details] In GTA 6 That Were NOT In GTA 5`**  
-   *Real Example:* `15 CRAZY Features In GTA 6 That Were NOT In GTA 5` (164.4x)
+- **Big text (1-3 words):** A single high-emotion word or short phrase, e.g. "FINALLY", "DON'T BUY", "NO WAY", "BROKE", "NEW TV", "CRAZY", "POLICE", "MONEY"
+- **Colors:** High-contrast warm colors — red/orange/yellow text on dark or neon backgrounds; use GTA pink/purple accent sparingly
+- **Face:** Shocked, excited, or laughing face (your own or a character) with mouth open, eyes wide
+- **Arrows/circles:** One red or yellow arrow or circle pointing at the specific game detail, item, or character mentioned in the title
+- **Picture content:** A single clear in-game screenshot of the exact object/action (TV, PS5, police car, protagonist, map) — never a collage, never text-heavy
 
-4. **`[X] THINGS From GTA 5 You WON'T Be Able To Do In GTA 6`**  
-   *Real Example:* `15 THINGS From GTA 5 You WON'T Be Able To Do In GTA 6` (110.6x)
+## Words That Win
 
-5. **`[X] Things You NEED To Know Before [Playing/Day 1 in] GTA 6`**  
-   *Real Example:* `5 Things You NEED To Know Before Playing GTA 6 🤯` (24.7x)
-
-6. **`Don't [Action] GTA 6 Without [Knowing/Doing] THIS`**  
-   *Real Example:* `Don't Buy GTA 6 Without Knowing THIS 💀` (20.8x)
-
-7. **`GTA 5 vs GTA 6 - [Topic] Comparison`**  
-   *Real Example:* `GTA 6 vs GTA 5 - DETAIL Comparison` (12.6x)
-
-8. **`How to [Romance / Steal / Unfog] [Character / Item] in GTA 6`**  
-   *Real Example:* `How to Romance Lucia in GTA 6... 😉` (15.2x)
-
----
-
-## Thumbnail rules
-
-* **Big 1–3 Words (Text Overlay):** Use bold, punchy text like `PS5 GOT!`, `DON'T BUY`, `DAY 1`, `GTA 5 VS 6`, or `SECRET`.
-* **Colors:** High-contrast yellow/white text with dark drop-shadows. Incorporate neon pink and cyan (Vice City theme) or bright red for warning videos.
-* **Faces / Arrows / Circles:** 
-  * Exaggerated, excited facial expressions (especially for IRL PS5/TV setup videos).
-  * Bright red circles or red/green pointing arrows to highlight specific in-game detail differences.
-* **Image Composition:**
-  * **IRL / Hardware Hype (Top Performer):** Show the real PS5 box or massive TV frame next to a happy family member/creator.
-  * **Comparison Videos:** Side-by-side split screen comparing GTA 5 (left) vs GTA 6 (right).
-  * **Listicles:** Show Lucia, dynamic police mechanics, or map elements with bold warning markers.
-
----
-
-## Words that win
-
-1. `PS5`
-2. `Mom`
-3. `NEW TV`
-4. `GTA 5 vs GTA 6`
-5. `NEED To Know`
-6. `WON'T Be Able To`
-7. `NOT In GTA 5`
-8. `CRAZY`
-9. `INSANE Details`
-10. `DAY 1`
-11. `Works Differently`
-12. `DON'T Buy`
-13. `Before You Play`
-14. `Romance Lucia`
-
----
+- **vs** (comparison)
+- **Finally**
+- **Can Do / Can't Do**
+- **Need To Know**
+- **CRAZY / INSANE**
+- **Before You Play / Before You Buy**
+- **Never / Don't**
+- **Realistic**
+- **Works Differently**
+- **DETAIL / Secrets / Easter Eggs**
+- **DAY 1**
+- **Robbing / Stealing / Cops**
+- **Lucia / Map / PS5 / TV**
 
 ## Lengths
 
-* **Shorts Median:** `29s`  
-  * *Copy strategy:* Target **25s–35s** for quick comparisons, pranks, or rapid detail reveals.
-* **Long Median:** `690s` (~11.5 minutes)  
-  * *Copy strategy:* Target **600s–800s (10–13 minutes)** for curated listicles (`15 Things...`, `50 Details...`). Avoid ultra-long, unedited 1-2 hour raw walkthroughs as focused 10-minute listicles vastly outperform them.
-
----
+- **Shorts:** ~31 seconds median — copy short, punchy, single-hook clips: one action, one reveal, one comparison
+- **Long-form:** ~555 seconds median (9–12 min) — compile 15–50 items into listicle format; if you go longer (20+ min), it only works as a full playthrough or mega-guide
 
 ## Avoid
 
-* **Generic Hashtag Titles:** Videos titled only `#gta #gta6 #shorts` underperform compared to videos with clear visual hooks.
-* **Standard Let's Play / Episodic Formats:** Videos titled `GTA 6 - Part 1` or `Part 2` perform significantly worse (6.8x–9.0x) than breakdown, comparison, and IRL hype videos (100x–1200x+).
-* **Fake Mod Gimmicks:** Out-of-place clickbait like `Red Hulk In GTA 6` severely underperforms compared to real GTA 5 vs GTA 6 mechanics.
+- **Hashtag-only titles** like `#gta #gta6 #shorts` — they get views but look low-effort
+- **Thumbnails with lots of text** (4+ words) — top performers use 1–3 words max
+- **Unlabeled "GTA 6 vs GTA 5" titles** — they perform, but the *specific* comparison (Cops, NPCs, Money, DETAIL) always outperforms generic ones
+- **Vague "Everything" titles** unless you're the definitive guide (7–8x is the ceiling there)
+- **Clickbait that overpromises** on Romance or Ai stunts — they do fine (8–16x) but never hit the 100x+ tier
+- **Title stuffing with emoji plus #gta #gta6 #gtavi all at once** — pick one or two tags max
+- **"What if X was in GTA 6?" hypotheticals** — they cap out around 10x, they're not breakout material
 
-_Updated 2026-11-30 from 105 outliers._
+_Updated 2026-12-07 from 97 outliers._
