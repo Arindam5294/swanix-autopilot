@@ -70,3 +70,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-06 09:33 NO  (1 check) 'shroud switches to FIRST PERSON in GTA 6 😳 #shorts': length 5s is outside 8-60s
 - 2026-12-06 21:10 NO  (1 check) 'Shroud gets rich in GTA 6 💰 #shorts': length 8s is outside 8-60s
 - 2026-12-07 10:40 NO  (1 check) 'Jynxzi reacts to Mandy scene in GTA 6 😭 #shorts': length 5s is outside 8-60s
+- 2026-12-08 02:39 NO  (1 check) 'Jynxzi loses his MIND playing GTA 6 😭 #shorts': length 7s is outside 8-60s
