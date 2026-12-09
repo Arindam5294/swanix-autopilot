@@ -28,3 +28,4 @@ Every post, newest last.
 | 2026-11-27 22:58 | MrBeast Gaming walked the ENTIRE GTA 6 map 🚶 #shorts |  |  |
 | 2026-12-01 04:57 | MrBeast's $1 vs $1,000,000 Car in GTA 6 🚗 #shorts |  |  |
 | 2026-12-05 22:11 | Techno Gamerz robs his FIRST store in GTA 6 😭 #shorts |  |  |
+| 2026-12-09 01:00 | GTA 6 Finally Out Worldwide! 🎮 #shorts |  |  |
