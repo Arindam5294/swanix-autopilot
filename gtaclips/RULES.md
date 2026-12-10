@@ -75,3 +75,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-08 12:27 NO  (1 check) 'Tminnzy finds FREAKY audio in GTA 6 🫣 #shorts': length 7s is outside 8-60s
 - 2026-12-08 23:58 NO  (1 check) 'Shroud tries GTA 6 on launch day 💀 #shorts': length 5s is outside 8-60s
 - 2026-12-09 13:46 NO  (1 check) 'DarkViperAU spotted a GTA SA easter egg in GTA 6 🤯 #shorts': length 7s is outside 8-60s
+- 2026-12-10 16:07 NO  (1 check) 'DarkViperAU finds GTA SA reference in GTA 6 😱 #shorts': length 7s is outside 8-60s
