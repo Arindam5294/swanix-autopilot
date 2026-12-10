@@ -30,3 +30,4 @@ Every post, newest last.
 | 2026-12-05 22:11 | Techno Gamerz robs his FIRST store in GTA 6 😭 #shorts |  |  |
 | 2026-12-09 01:00 | GTA 6 Finally Out Worldwide! 🎮 #shorts |  |  |
 | 2026-12-10 03:43 | DarkViperAU finds GTA SA reference in GTA 6 🤯 #shorts |  |  |
+| 2026-12-10 05:19 | GTA 6 Preload Live for Digital Pre-orders 😎 #shorts |  |  |
