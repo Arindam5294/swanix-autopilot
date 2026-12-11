@@ -16,7 +16,6 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - Submit the link within 30 minutes of posting (Telegram pings you).
 
 ## Verdict log (newest last, keep 60)
-- 2026-11-18 13:28 NO  (1 check) 'xQc ne GTA 6 mein ki FIRST chori 🚗 #shorts': Pre-release gameplay leak (GTA 6 releases Nov 19 2026; footage before this date is a leak/unofficial)
 - 2026-11-18 15:51 NO  (2 checks) 'IShowSpeed Reacts to GTA 6 Launch Gameplay in Vice City! 🎮 #': Description falsely claims 'early access' and 'hours before the midnight launch'; the game is officially released worldwide as of 2026-11-18 11:00 UTC.; Misleading 'early access' framing resembles a 'play early' scam narrative.
 - 2026-11-19 07:36 NO  (1 check) 'GTA 5 FREE GUNS METHOD Before GTA 6 Launch 🎮 #shorts': Footage is GTA 5, not GTA 6; Title and description focus on GTA 5 content, not GTA 6
 - 2026-11-19 07:42 NO  (2 checks) 'Chief Plays GTA 6 Launch Day 😱 #shorts': Description claims 'GTA 6 running smoothly in a browser via cloud technology... No downloads, no console required' — frames only show gameplay, cannot verify cloud/browser delivery; misleading for a console-exclusive launch day
@@ -76,3 +75,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-08 23:58 NO  (1 check) 'Shroud tries GTA 6 on launch day 💀 #shorts': length 5s is outside 8-60s
 - 2026-12-09 13:46 NO  (1 check) 'DarkViperAU spotted a GTA SA easter egg in GTA 6 🤯 #shorts': length 7s is outside 8-60s
 - 2026-12-10 16:07 NO  (1 check) 'DarkViperAU finds GTA SA reference in GTA 6 😱 #shorts': length 7s is outside 8-60s
+- 2026-12-11 06:13 NO  (1 check) 'IShowSpeed gets TRAUMATIZED in GTA 6 😭 #shorts': length 6s is outside 8-60s
