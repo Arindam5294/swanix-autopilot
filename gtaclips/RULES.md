@@ -16,7 +16,6 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - Submit the link within 30 minutes of posting (Telegram pings you).
 
 ## Verdict log (newest last, keep 60)
-- 2026-11-19 07:42 NO  (2 checks) 'Chief Plays GTA 6 Launch Day 😱 #shorts': Description claims 'GTA 6 running smoothly in a browser via cloud technology... No downloads, no console required' — frames only show gameplay, cannot verify cloud/browser delivery; misleading for a console-exclusive launch day
 - 2026-11-19 08:02 NO  (2 checks) 'Testing ALLEGED GTA 6 Cheat Codes on Launch Day (Fake?) #sho': Title mentions testing alleged cheat codes with a question mark (fake?), which promotes unverified/clickbait content.
 - 2026-11-20 07:52 NO  (1 check) 'GOOSEATRON reacts to GTA 6 ending 😭 #shorts': Contains story spoilers by claiming to show the GTA 6 ending.
 - 2026-11-21 08:57 NO  (1 check) 'xQc loses it in GTA 6 😭 #shorts': length 5s is outside 8-60s
@@ -76,3 +75,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-11 06:13 NO  (1 check) 'IShowSpeed gets TRAUMATIZED in GTA 6 😭 #shorts': length 6s is outside 8-60s
 - 2026-12-11 07:23 NO  (1 check) 'IShowSpeed vs Kai Cenat in GTA 6 💰 #shorts': length 8s is outside 8-60s
 - 2026-12-11 17:32 NO  (1 check) 'IShowSpeed Gets TRAUMATIZED in GTA 6 😭 #shorts': length 7s is outside 8-60s
+- 2026-12-12 06:13 NO  (1 check) 'IShowSpeed gets TRAUMATIZED in GTA 6 😭 #shorts': length 6s is outside 8-60s
