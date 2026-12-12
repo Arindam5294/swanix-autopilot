@@ -31,3 +31,4 @@ Every post, newest last.
 | 2026-12-09 01:00 | GTA 6 Finally Out Worldwide! 🎮 #shorts |  |  |
 | 2026-12-10 03:43 | DarkViperAU finds GTA SA reference in GTA 6 🤯 #shorts |  |  |
 | 2026-12-10 05:19 | GTA 6 Preload Live for Digital Pre-orders 😎 #shorts |  |  |
+| 2026-12-12 07:17 | GTA 6 Mein Lucia Ka Car Reaction CRAZY Hai 🚗 #shorts |  |  |
