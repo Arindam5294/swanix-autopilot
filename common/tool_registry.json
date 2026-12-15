@@ -1,0 +1,85 @@
+{
+  "version": "1.0",
+  "source": "stopsopai tweet - AI Motion Studio Stack",
+  "fetched_at": "2026-12-15",
+  "categories": {
+    "3d_generation": [
+      {
+        "name": "Shap-E",
+        "repo": "github.com/openai/shap-e",
+        "description": "Text/image to 3D asset generation",
+        "use_case": "Generate 3D models for video scenes, product demos, architectural visualization"
+      },
+      {
+        "name": "Three.js",
+        "repo": "github.com/mrdoob/three.js",
+        "description": "WebGL 3D graphics library",
+        "use_case": "Render 3D scenes in browser, interactive 3D backgrounds for videos"
+      }
+    ],
+    "animation_motion": [
+      {
+        "name": "GSAP",
+        "repo": "github.com/greensock/GSAP",
+        "description": "Professional JavaScript animation library",
+        "use_case": "Complex timeline animations, scroll-triggered effects, morphing"
+      },
+      {
+        "name": "Motion One",
+        "repo": "github.com/motiondivision/motion",
+        "description": "Web animation library (WAAPI wrapper)",
+        "use_case": "Lightweight performant animations, spring physics"
+      },
+      {
+        "name": "LottieFiles/motion",
+        "repo": "github.com/LottieFiles/motion",
+        "description": "Lottie animation tooling",
+        "use_case": "Import/export After Effects animations as JSON, web playback"
+      },
+      {
+        "name": "Remotion",
+        "repo": "github.com/remotion-dev/remotion",
+        "description": "Programmatic video creation in React",
+        "use_case": "Code-driven video rendering, parametric videos, version-controlled video"
+      }
+    ],
+    "ai_agent_tooling": [
+      {
+        "name": "OpenAI Codex",
+        "repo": "github.com/openai/codex",
+        "description": "Code generation agent",
+        "use_case": "Generate video rendering code, animation scripts, shader code"
+      },
+      {
+        "name": "OpenAI Plugins",
+        "repo": "github.com/openai/plugins",
+        "description": "OpenAI Plugins platform",
+        "use_case": "Extend agent capabilities with external tools"
+      },
+      {
+        "name": "OpenAI Skills",
+        "repo": "github.com/openai/skills",
+        "description": "OpenAI Skills framework",
+        "use_case": "Define reusable agent skills for video production pipeline"
+      },
+      {
+        "name": "openai-python",
+        "repo": "github.com/openai/openai-python",
+        "description": "OpenAI Python SDK",
+        "use_case": "Primary LLM integration for script generation, scene planning"
+      }
+    ],
+    "audio_speech": [
+      {
+        "name": "Whisper",
+        "repo": "github.com/openai/whisper",
+        "description": "Speech-to-text (ASR)",
+        "use_case": "Transcribe source videos, generate captions, extract quotes from audio"
+      }
+    ]
+  },
+  "integration_notes": {
+    "studio_video": "Use as knowledge base for scene templates: 3D scenes (Shap-E + Three.js), complex animations (GSAP/Motion One), programmatic video (Remotion), audio transcription (Whisper)",
+    "botbeat": "Add relevant repos as search terms/buckets for finding AI/robotics/animation content; use Whisper for clip transcription; Remotion for programmatic Shorts generation"
+  }
+}
