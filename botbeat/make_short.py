@@ -6,6 +6,11 @@ Usage: python make_short.py '<json from find_clip.py>'  -> writes out/short.mp4 
 import json, os, sys, re, asyncio, pathlib, subprocess, shutil, hashlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "common"))
 from ai import ask  # same free AI chain: Gemini -> Groq -> OpenRouter
+try:
+    from common.tool_registry import video_prompt_bits
+    TOOL_BITS = video_prompt_bits()
+except Exception:
+    TOOL_BITS = ""
 HERE = pathlib.Path(__file__).resolve().parent
 CFG = json.load(open(HERE / "config.json"))
 OUT = HERE / "out"; WORK = pathlib.Path("/tmp/botbeat")

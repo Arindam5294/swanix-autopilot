@@ -133,7 +133,14 @@ def write_storyboard(req, old=None, instruction=None, deadline=None):
              "If the current JSON uses an older format (image_prompt fields), convert it fully to the scene-template "
              "format. Return the complete storyboard JSON.")
     else:
+        try:
+            from common.tool_registry import video_prompt_bits
+            bits = video_prompt_bits()
+        except Exception:
+            bits = ""
         p = f"Make a narrated vertical motion-graphics video about:\n<<<{req}>>>"
+        if bits:
+            p += f"\n\nAvailable video toolchain (use where they fit): {bits}"
     last = None
     for attempt in range(3):     # llm.ask already walks every model twice; this retries the whole chain
         if deadline and time.time() > deadline - 360:
