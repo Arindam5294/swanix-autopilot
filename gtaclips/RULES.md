@@ -16,7 +16,6 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - Submit the link within 30 minutes of posting (Telegram pings you).
 
 ## Verdict log (newest last, keep 60)
-- 2026-11-22 09:03 NO  (1 check) 'xQc attempts to finish GTA 6 in ONE stream 😭 #shorts': length 7s is outside 8-60s
 - 2026-11-22 20:11 NO  (1 check) 'IShowSpeed explores Vice City in GTA 6 😭 #shorts': length 6s is outside 8-60s
 - 2026-11-22 20:55 NO  (1 check) 'CarryIsLive loses it playing GTA 6 😭 #shorts': length 8s is outside 8-60s
 - 2026-11-22 22:11 NO  (1 check) 'HasanAbi loses it in GTA 6 😭 #shorts': length 6s is outside 8-60s
@@ -76,3 +75,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-13 15:10 NO  (1 check) 'IShowSpeed gets his FIRST death in GTA 6 💀 #shorts': length 7s is outside 8-60s
 - 2026-12-14 04:04 NO  (1 check) 'Tminnzy drops HUGE Swae Lee news in GTA 6 🌴 #shorts': length 6s is outside 8-60s
 - 2026-12-14 16:28 NO  (1 check) 'Tminnzy loses it when Swae Lee shows up in GTA 6 🌴 #shorts': length 4s is outside 8-60s
+- 2026-12-15 10:24 NO  (1 check) 'Tminnzy gets LOCKED IN during GTA 6 😭 #shorts': length 8s is outside 8-60s
