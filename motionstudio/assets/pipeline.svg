@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="pt pd">
+  <title id="pt">Motion Studio pipeline</title>
+  <desc id="pd">Prompt, storyboard, voice, render, captions, mix, deliver. Data pulses flow left to right.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07061a"/><stop offset="1" stop-color="#04121f"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3cf2a6"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .t { font-size: 17px; font-weight: 800; fill: #f6f6fa; }
+    .s { font-size: 12.5px; font-weight: 500; fill: #a3a8c3; }
+    .box { fill: #ffffff0d; stroke: url(#edge); stroke-width: 2; }
+    .flow { stroke: url(#edge); stroke-width: 3; fill: none; stroke-dasharray: 8 10; animation: dash 1.2s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -36; } }
+    .n { animation: lit 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes lit { 0%, 18%, 100% { opacity: .55; transform: scale(1); } 6% { opacity: 1; transform: scale(1.06); } }
+    .pulse { fill: #3cf2a6; animation: travel 7s linear infinite; }
+    @keyframes travel { from { transform: translateX(0); } to { transform: translateX(1050px); } }
+    .fb { fill: none; stroke: #ff9f5a; stroke-width: 2; stroke-dasharray: 5 7; animation: dash 1.6s linear infinite reverse; }
+    @media (prefers-reduced-motion: reduce) { .flow, .n, .pulse, .fb { animation: none; } .n { opacity: 1; } .pulse { display: none; } }
+  </style>
+  <rect width="1200" height="300" rx="22" fill="url(#bg)"/>
+
+  <!-- connectors -->
+  <path class="flow" d="M150 120 H190 M310 120 H350 M470 120 H510 M630 120 H670 M790 120 H830 M950 120 H990"/>
+  <circle class="pulse" cx="80" cy="120" r="5"/>
+
+  <!-- nodes (x step 160) -->
+  <g class="n" style="animation-delay:0s"><rect class="box" x="30" y="80" width="120" height="80" rx="16"/>
+    <text class="t" x="90" y="115" text-anchor="middle">Prompt</text><text class="s" x="90" y="137" text-anchor="middle">Run workflow</text></g>
+  <g class="n" style="animation-delay:1s"><rect class="box" x="190" y="80" width="120" height="80" rx="16"/>
+    <text class="t" x="250" y="115" text-anchor="middle">Storyboard</text><text class="s" x="250" y="137" text-anchor="middle">Gemini · Groq</text></g>
+  <g class="n" style="animation-delay:2s"><rect class="box" x="350" y="80" width="120" height="80" rx="16"/>
+    <text class="t" x="410" y="115" text-anchor="middle">Voice</text><text class="s" x="410" y="137" text-anchor="middle">Kokoro · edge</text></g>
+  <g class="n" style="animation-delay:3s"><rect class="box" x="510" y="80" width="120" height="80" rx="16"/>
+    <text class="t" x="570" y="115" text-anchor="middle">Render</text><text class="s" x="570" y="137" text-anchor="middle">7 engines</text></g>
+  <g class="n" style="animation-delay:4s"><rect class="box" x="670" y="80" width="120" height="80" rx="16"/>
+    <text class="t" x="730" y="115" text-anchor="middle">Captions</text><text class="s" x="730" y="137" text-anchor="middle">WhisperX</text></g>
+  <g class="n" style="animation-delay:5s"><rect class="box" x="830" y="80" width="120" height="80" rx="16"/>
+    <text class="t" x="890" y="115" text-anchor="middle">Mix</text><text class="s" x="890" y="137" text-anchor="middle">music · ffmpeg</text></g>
+  <g class="n" style="animation-delay:6s"><rect class="box" x="990" y="80" width="170" height="80" rx="16"/>
+    <text class="t" x="1075" y="115" text-anchor="middle">MP4 delivered</text><text class="s" x="1075" y="137" text-anchor="middle">artifact · Telegram</text></g>
+
+  <!-- fallback loop -->
+  <path class="fb" d="M570 160 C570 230, 570 230, 570 230"/>
+  <rect x="440" y="230" width="260" height="40" rx="12" fill="#ff9f5a14" stroke="#ff9f5a88"/>
+  <text class="s" x="570" y="255" text-anchor="middle" style="fill:#ffc69a">engine fails? → Remotion fallback</text>
+  <text class="s" x="30" y="40" style="font-size:14px;fill:#8b8fb0">MOTION STUDIO · PIPELINE</text>
+  <text class="s" x="1170" y="40" text-anchor="end" style="font-size:14px;fill:#8b8fb0">CPU-only on free GitHub runners</text>
+</svg>

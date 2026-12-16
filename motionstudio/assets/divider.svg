@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="24" viewBox="0 0 1200 24" role="img" aria-label="divider">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0"/>
+      <stop offset="0.2" stop-color="#8b5cf6"/>
+      <stop offset="0.8" stop-color="#3cf2a6"/>
+      <stop offset="1" stop-color="#3cf2a6" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="dot"><stop offset="0" stop-color="#ffffff"/><stop offset="0.4" stop-color="#3cf2a6"/><stop offset="1" stop-color="#3cf2a6" stop-opacity="0"/></radialGradient>
+  </defs>
+  <style>
+    .run { animation: run 3.2s cubic-bezier(.6,0,.4,1) infinite; }
+    @keyframes run { from { transform: translateX(80px); } to { transform: translateX(1120px); } }
+    .tick { animation: fade 3.2s linear infinite; }
+    @keyframes fade { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .run, .tick { animation: none; } }
+  </style>
+  <rect x="0" y="11" width="1200" height="2" rx="1" fill="url(#g)"/>
+  <g class="tick" fill="#ffffff55">
+    <rect x="300" y="8" width="2" height="8"/><rect x="600" y="6" width="2" height="12"/><rect x="900" y="8" width="2" height="8"/>
+  </g>
+  <circle class="run" cx="0" cy="12" r="10" fill="url(#dot)"/>
+</svg>

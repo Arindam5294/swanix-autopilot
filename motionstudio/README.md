@@ -1,0 +1,241 @@
+<div align="center">
+
+<img src="assets/banner.svg" alt="MOTION STUDIO: prompt in, video out" width="100%"/>
+
+<br/>
+
+[![Run workflow](https://img.shields.io/badge/▶_Run_workflow-Motion_Studio-8b5cf6?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-studio.yml)
+[![Free runner](https://img.shields.io/badge/runs_on-free_GitHub_runner-3cf2a6?style=for-the-badge&logo=github&logoColor=black)](#-how-to-run-from-your-phone)
+[![Engines](https://img.shields.io/badge/engines-7-1e90ff?style=for-the-badge)](#-engines)
+[![Tools](https://img.shields.io/badge/tools-50%2B-ff5e3a?style=for-the-badge)](#-the-toolbox)
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Node](https://img.shields.io/badge/Node-22-339933?logo=nodedotjs&logoColor=white)
+![Remotion](https://img.shields.io/badge/Remotion-4.0-0B84F3)
+![Manim](https://img.shields.io/badge/Manim-0.22-ECE7E2)
+![GSAP](https://img.shields.io/badge/GSAP-3.15-88CE02?logo=greensock&logoColor=black)
+![three.js](https://img.shields.io/badge/three.js-r180-000000?logo=threedotjs)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-✓-007808?logo=ffmpeg&logoColor=white)
+![GPU](https://img.shields.io/badge/GPU-optional-lightgrey)
+
+### Type a prompt. Press a button. Get a finished, voiced, captioned MP4.
+
+**Motion Studio** writes the storyboard with Gemini, animates it with Remotion / Manim / Motion Canvas / three.js / HyperFrames,
+voices it with Kokoro, captions it with WhisperX, scores it, and sends the MP4 to your Telegram. All on a free GitHub runner.
+
+<img src="assets/demo.gif" alt="Local test render: threejs engine, demo storyboard, edge-tts voice, faster-whisper captions" width="560"/>
+<br/><sub>Real test render from the sandbox: <code>--engine threejs --voice edge-tts</code>, built-in demo storyboard (no API key), CPU only.</sub>
+
+</div>
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## ⚡ How to run (from your phone)
+
+1. Open the repo in the GitHub app or browser → **Actions** tab.
+2. Tap **Motion Studio (prompt → MP4)** in the workflow list.
+3. Tap **Run workflow** (top right; on mobile it is under the `…` / "Run workflow" button).
+4. Type your **prompt**, leave the rest on defaults (or pick an engine), tap the green **Run workflow**.
+5. In about 6–15 minutes the video lands in **Telegram** (if `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` are set) and always under the run's **Artifacts** (`motion-studio-<run id>`).
+
+> 💡 **First run** downloads models and a headless browser (~3–4 min extra). Later runs hit the cache.
+
+<details>
+<summary><b>Run it locally / in Codespaces</b></summary>
+
+```bash
+sudo apt-get install -y ffmpeg espeak-ng
+pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0 torchvision==0.23.0
+pip install -r motionstudio/requirements.txt
+(cd motionstudio/web && npm ci)
+python motionstudio/run.py --prompt "How black holes bend time" --engine remotion --voice kokoro --duration 30 --deliver artifact
+# -> motionstudio/out/motion-studio.mp4
+```
+No API key? It still works: the built-in demo storyboard is used.
+</details>
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🎞️ Pipeline
+
+<img src="assets/pipeline.svg" alt="Animated pipeline: prompt → storyboard → voice → render → captions → mix → deliver" width="100%"/>
+
+```mermaid
+flowchart LR
+    P([📝 Prompt]) --> SB[🧠 Storyboard JSON<br/>Gemini → Groq → OpenRouter → demo]
+    SB --> EX[(✏️ storyboard.excalidraw)]
+    SB --> VO[🎙️ Voice per scene<br/>Kokoro → edge-tts]
+    VO --> AE[✂️ auto-editor trim<br/>scene length = voice length]
+    AE --> R{🎬 Engine}
+    R -->|remotion| RM[Remotion + GSAP + anime.js<br/>pixi.js + rough.js]
+    R -->|threejs| TJ[@remotion/three + R3F]
+    R -->|manim| MN[Manim CE]
+    R -->|motion-canvas| MC[Motion Canvas API via Revideo]
+    R -->|hyperframes| HF[HyperFrames HTML → MP4]
+    R -->|montage| MO[Stock clips / Commons photos]
+    R -->|veo| VE[Gemini Omni / Veo + Nano Banana]
+    MN & MC & HF & MO & VE -. any failure .-> RM
+    RM & TJ & MN & MC & HF & MO & VE --> CAP[💬 Captions<br/>WhisperX → faster-whisper → whisper]
+    CAP --> MIX[🎚️ ffmpeg mix<br/>music bed + sidechain ducking]
+    MIX --> OUT([📦 MP4 → Artifact · Telegram · Release])
+```
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🎬 Engines
+
+| Engine | Best for | Built with | Free runner | Notes |
+|---|---|---|:-:|---|
+| `remotion` | punchy explainers, shorts | Remotion 4 · GSAP · anime.js · pixi.js · rough.js | ✅ | default and universal fallback |
+| `threejs` | space, science, products | three.js · @react-three/fiber · @remotion/three | ✅ | software WebGL (SwiftShader), slower |
+| `manim` | maths, diagrams, proofs | Manim Community | ✅ | Text only, no LaTeX install needed |
+| `motion-canvas` | crisp vector motion | Motion Canvas 2D API via Revideo renderer | ✅ | upstream MC renders only from its editor |
+| `hyperframes` | HTML/CSS motion graphics | HeyGen HyperFrames + GSAP | ✅ | `npx hyperframes render` |
+| `montage` | footage-style stories | Pexels / Pixabay / Wikimedia Commons + ffmpeg | ✅ | free keys optional, Commons needs none |
+| `veo` | photoreal AI clips | Gemini Omni Flash / Veo · Nano Banana | 💳 | paid Gemini tier; falls back to Remotion |
+| `auto` | — | picks from the prompt (maths → manim, 3D/space → threejs, footage → montage, else the planner's choice) | ✅ | |
+
+Every engine renders the **same storyboard**, so switching engines never changes the script, voice or captions.
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🎛️ Inputs
+
+| Input | Values | Default | What it does |
+|---|---|---|---|
+| `prompt` | text | *black holes…* | what the video is about |
+| `engine` | auto · remotion · manim · motion-canvas · threejs · hyperframes · montage · veo | `auto` | visual engine |
+| `voice` | kokoro · edge-tts · none | `kokoro` | Kokoro-82M on CPU; edge-tts fallback |
+| `aspect` | 9:16 · 16:9 · 1:1 | `9:16` | Shorts/Reels, YouTube, square |
+| `duration` | 5–180 | `30` | target seconds (final length follows the voice) |
+| `music` | ✓ / ✗ | ✓ | generated music bed, ducked under the voice |
+| `captions` | ✓ / ✗ | ✓ | burned-in word-highlight captions + `captions.srt` |
+| `deliver` | telegram · artifact · release | `telegram` | artifact is always uploaded too |
+| `audio_url` | URL | — | your track; Spleeter strips the vocals, used as the bed |
+| `runner` | ubuntu-latest · self-hosted-gpu | `ubuntu-latest` | GPU hooks need a runner labelled `self-hosted,gpu` |
+
+**Secrets** (Settings → Secrets → Actions): `GEMINI_API_KEY` (storyboard; already set) · optional `GROQ_API_KEY`, `OPENROUTER_API_KEY` (planner fallbacks) · `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (delivery) · `PEXELS_API_KEY` / `PIXABAY_API_KEY` (free, montage) · `COMFYUI_URL` (GPU hook).
+
+## 📦 Outputs (artifact `motion-studio-<run id>`)
+
+| File | What |
+|---|---|
+| `motion-studio.mp4` | the finished video (H.264 + AAC, faststart) |
+| `captions.srt` | captions for YouTube / Instagram upload |
+| `plan.json` | the storyboard that was rendered (re-render it with `--plan`) |
+| `storyboard.excalidraw` | editable storyboard: open at excalidraw.com → Open |
+| `report.json` | what every tool did this run (also in the job summary) |
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🧰 The toolbox
+
+**Status key:** 🟢 works on the free runner · 🔑 needs a key/secret · 🟣 GPU / self-hosted optional · 📘 prompt notes or reference only · ⛔ not included
+
+### Engines & animation
+| Tool | Status | Used for |
+|---|:-:|---|
+| [Remotion](https://github.com/remotion-dev/remotion) | 🟢 | main renderer (`web/`) |
+| [remotion-dev/skills](https://github.com/remotion-dev/skills) | 📘 | distilled into `skills/director-notes.md` |
+| [Motion Canvas](https://github.com/motion-canvas/motion-canvas) | 🟢 | `motion-canvas` engine (rendered via [Revideo](https://github.com/redotvideo/revideo)) |
+| [Manim Community](https://github.com/ManimCommunity/manim) | 🟢 | `manim` engine |
+| [three.js](https://github.com/mrdoob/three.js) + [react-three-fiber](https://github.com/pmndrs/react-three-fiber) | 🟢 | `threejs` engine, 3D scenes |
+| [anime.js](https://github.com/juliangarnier/anime) | 🟢 | bullet list choreography |
+| [GSAP](https://github.com/greensock/GSAP) | 🟢 | title, quote, CTA timelines; HyperFrames |
+| [pixi.js](https://github.com/pixijs/pixijs) | 🟢 | particle field behind every scene |
+| [rough.js](https://github.com/rough-stuff/rough) | 🟢 | hand-drawn charts, rings, diagrams |
+| [Excalidraw](https://github.com/excalidraw/excalidraw) | 🟢 | `storyboard.excalidraw` export |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | 🟢 | `hyperframes` engine |
+| [FFmpeg](https://github.com/FFmpeg/FFmpeg) | 🟢 | montage, mix, ducking, captions burn-in |
+
+### AI video studios & pipelines
+| Tool | Status | Used for |
+|---|:-:|---|
+| [video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | 📘 | shot vocabulary in the planner prompt |
+| [OpenMontage](https://github.com/OpenMontageInc/OpenMontage) | 📘 | pipeline ideas only (AGPL, no code used) |
+| [OpenReels](https://github.com/tsensei/OpenReels) | 📘 | hook / pacing rules, stage layout |
+| [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)-style montage | 🟢 / 🔑 | `montage` engine (Commons free; Pexels/Pixabay free keys) |
+| [gemini-skills](https://github.com/google-gemini/gemini-skills) | 🟢 🔑 | storyboard via Gemini JSON mode (`GEMINI_API_KEY`) |
+| [Veo + Nano Banana quickstart](https://github.com/google-gemini/veo-3-nano-banana-gemini-api-quickstart) | 🔑 💳 | `veo` engine + Nano Banana keyframes (paid tier) |
+| Groq / OpenRouter | 🔑 | planner fallbacks |
+
+### Voice, captions, audio
+| Tool | Status | Used for |
+|---|:-:|---|
+| [Kokoro-82M](https://github.com/hexgrad/kokoro) | 🟢 | default voice, CPU |
+| [edge-tts](https://github.com/rany2/edge-tts) | 🟢 | voice fallback |
+| [WhisperX](https://github.com/m-bain/whisperX) | 🟢 | word-timed captions (CPU, int8) |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | 🟢 | caption fallback |
+| [openai/whisper](https://github.com/openai/whisper) | 🟢 | last ASR fallback if `openai-whisper` is installed |
+| [auto-editor](https://github.com/WyattBlue/auto-editor) | 🟢 | trims dead air in each voice clip |
+| [Spleeter](https://github.com/deezer/spleeter) | 🟢 | removes vocals from `audio_url` (own Py3.10 venv) |
+| generated music bed | 🟢 | built-in synth, no samples, no licences |
+
+### GPU & interactive hooks (`gpu_hooks.py`, `skills/gpu-hooks.md`)
+| Tool | Status | Hook |
+|---|:-:|---|
+| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | 🟣 🔑 | `COMFYUI_URL` server |
+| [LTX-Video](https://github.com/Lightricks/LTX-Video) | 🟣 | diffusers text-to-video |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) | 🟣 | expressive TTS |
+| [stable-audio-tools](https://github.com/Stability-AI/stable-audio-tools) | 🟣 | music bed |
+| [Magenta RealTime](https://github.com/magenta/magenta-realtime) | 🟣 📘 | live music (TPU/GPU) |
+| [MCP for Blender](https://github.com/ahujasid/mcp-for-blender) | 🟣 📘 | agent-driven Blender shots |
+| [Codex CLI](https://github.com/openai/codex) | 📘 | polish-pass hook, documented (needs an OpenAI key, not wired in) |
+| [Scenario skills](https://github.com/scenario-labs/skills) | 📘 🔑 | Scenario MCP assets |
+| [Craft Flow](https://github.com/ZSeven-W/craft-flow) | 📘 | Antigravity desktop studio |
+| [Antigravity video skill](https://github.com/monu564100/ai-antigravity-video-skill) | 📘 | Antigravity agent skill |
+| [motion-design-skill](https://github.com/LottieFiles/motion-design-skill) | 📘 | timing/easing rules in director notes |
+| [gsap-skills](https://github.com/greensock/gsap-skills) | 📘 | seek-safe GSAP rules in director notes |
+
+### From the third list (references & optional)
+| Tool | Status | Notes |
+|---|:-:|---|
+| [blender-cinematic-loops](https://github.com/amirmushichge/blender-cinematic-loops) | 📘 | Blender skill; a headless Blender engine is a future option |
+| [anime-game-builder](https://github.com/amirmushichge/anime-game-builder) | 📘 | skill doc reference |
+| [motion-remix](https://github.com/MaksZeD/motion-remix) | 📘 | frame-drawn Python launch film; not vendored (licence not reviewed) |
+| [tokyo-platform](https://github.com/norio/tokyo-platform) | 📘 | three.js scene reference |
+| [2.5d](https://github.com/earthtojake/2.5d) | 📘 | three.js 2.5D reference |
+| [above-the-forgotten-kingdom](https://github.com/pradeepxkapoor/above-the-forgotten-kingdom) | 📘 | C#/D3D11, Windows only |
+| [openai/plugins](https://github.com/openai/plugins) | 📘 | Remotion / HyperFrames / game-studio notes in `skills/codex-plugins.md` |
+| [openai/skills](https://github.com/openai/skills) imagegen + speech | ⛔ | needs an OpenAI key, intentionally left out |
+| [openai-sora-sample-app](https://github.com/openai/openai-sora-sample-app) | ⛔ | Sora API needs an OpenAI key, intentionally left out |
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🛠️ Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Job summary says `ENGINE FALLBACK` | the chosen engine failed (quota, install, render); the video was still made with Remotion. The reason is in the log line. |
+| `veo` always falls back | Veo/Omni video needs a **paid** Gemini tier. Veo 3.1 preview ids were shut down on 2026-10-22; the engine uses `gemini-omni-1.2-flash`. |
+| Planned by `demo` | no LLM key worked: check `GEMINI_API_KEY` (or add `GROQ_API_KEY`). |
+| No Telegram message | add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`; videos over 50 MB are artifact-only (Telegram bot limit). |
+| `self-hosted-gpu` run stuck in "Queued" | no runner with labels `self-hosted, gpu` is online. Cancel and use `ubuntu-latest`. |
+| Captions say "timed from the script" | WhisperX and faster-whisper both failed to install; captions are still synced per scene. |
+| `threejs` is slow | 3D uses software WebGL on CPU; keep it under ~45 s or use `remotion`. |
+| Montage looks generic | add a free `PEXELS_API_KEY` for real stock video instead of Commons photos. |
+
+## 📁 Layout
+
+```
+motionstudio/
+├── run.py            # orchestrator (CLI = workflow inputs)
+├── plan.py           # storyboard: Gemini → Groq → OpenRouter → demo
+├── tts.py audio.py captions.py storyboard.py deliver.py gpu_hooks.py util.py
+├── engines/          # remotion · threejs · manim_engine · motioncanvas · hyperframes · montage · veo
+├── web/              # Remotion project (GSAP, anime.js, pixi.js, rough.js, three.js scenes)
+├── mc/               # Motion Canvas-style scene + Revideo headless renderer
+├── manim/scenes.py   # Manim scene that plays a plan
+├── skills/           # distilled prompt notes with attribution
+└── assets/           # animated SVGs for this README
+```
+
+## 🙏 Credits & licences
+
+Motion Studio is glue code. It installs the tools above from npm/PyPI at run time and vendors none of them.
+Remotion has its own [licence](https://www.remotion.dev/license) (free for individuals and small teams; companies may need a licence).
+Manim (MIT), Motion Canvas / Revideo (MIT), three.js (MIT), GSAP ([standard licence](https://gsap.com/standard-license), free), anime.js (MIT), pixi.js (MIT), rough.js (MIT),
+HyperFrames (Apache-2.0), Kokoro (Apache-2.0), WhisperX (BSD-2), faster-whisper (MIT), openai/whisper (MIT), auto-editor (Unlicense), Spleeter (MIT),
+edge-tts (LGPL-3.0, used as a package), FFmpeg (LGPL/GPL). OpenMontage is AGPL-3.0: only ideas are referenced, no code.
+Skill notes in `skills/` are our own summaries with links to their sources. Wikimedia Commons media keep their own licences.
+Banner, dividers and pipeline art are hand-written SVG in this folder.

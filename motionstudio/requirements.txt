@@ -1,0 +1,7 @@
+# Motion Studio core (CPU). torch/torchaudio/torchvision come from the CPU wheel index first (see the workflow),
+# so kokoro / whisperx never pull multi-GB CUDA builds.
+edge-tts==7.4.2
+kokoro==0.9.4
+soundfile==0.13.1
+faster-whisper==1.2.1
+auto-editor==31.12.0

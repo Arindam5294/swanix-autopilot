@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="t d">
+  <title id="t">MOTION STUDIO</title>
+  <desc id="d">Animated banner: prompt in, video out. A film strip scrolls behind the kinetic title.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07061a"/>
+      <stop offset="0.55" stop-color="#140c2a"/>
+      <stop offset="1" stop-color="#04121f"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#8b5cf6" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#3cf2a6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c4b5fd"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#3cf2a6"/>
+      <animate attributeName="x1" values="0;-1;0" dur="6s" repeatCount="indefinite"/>
+      <animate attributeName="x2" values="1;2;1" dur="6s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="holes" width="40" height="34" patternUnits="userSpaceOnUse">
+      <rect x="10" y="9" width="20" height="16" rx="4" fill="#07061a"/>
+    </pattern>
+    <clipPath id="type"><rect class="typer" x="320" y="232" width="0" height="40"/></clipPath>
+  </defs>
+  <style>
+    .strip { animation: roll 9s linear infinite; }
+    .strip2 { animation: roll 14s linear infinite reverse; }
+    @keyframes roll { from { transform: translateX(0); } to { transform: translateX(-400px); } }
+    .sw { animation: sweep 4.5s ease-in-out infinite; }
+    @keyframes sweep { 0% { transform: translateX(-700px); } 100% { transform: translateX(1300px); } }
+    .l { font: 900 92px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: url(#ink);
+         opacity: 0; animation: pop 6s cubic-bezier(.2,1.4,.4,1) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+    @keyframes pop { 0% { opacity: 0; transform: translateY(40px) scale(.6); } 10%, 82% { opacity: 1; transform: none; }
+                     92%, 100% { opacity: 0; transform: translateY(-20px); } }
+    .sub { font: 600 26px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #b2b6c8; }
+    .typer { animation: typing 6s steps(36) infinite; }
+    @keyframes typing { 0%, 18% { width: 0; } 55%, 88% { width: 580px; } 100% { width: 580px; } }
+    .cur { animation: blink .8s steps(1) infinite, curmove 6s steps(36) infinite; fill: #3cf2a6; }
+    @keyframes curmove { 0%, 18% { transform: translateX(-580px); } 55%, 100% { transform: translateX(0); } }
+    @keyframes blink { 50% { opacity: 0; } }
+    .p { fill: #3cf2a6; animation: float 7s ease-in-out infinite; }
+    .p:nth-of-type(2n) { fill: #8b5cf6; animation-duration: 9s; }
+    .p:nth-of-type(3n) { animation-duration: 11s; animation-delay: -3s; }
+    @keyframes float { 0%, 100% { transform: translateY(0); opacity: .25; } 50% { transform: translateY(-38px); opacity: .9; } }
+    .rec { animation: blink 1.2s steps(1) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .strip, .strip2, .sw, .p, .cur, .rec { animation: none; }
+      .l { animation: none; opacity: 1; }
+      .typer { animation: none; width: 580px; }
+    }
+  </style>
+
+  <rect width="1200" height="340" rx="22" fill="url(#bg)"/>
+  <ellipse cx="600" cy="150" rx="420" ry="150" fill="url(#glow)"/>
+
+  <!-- film strips -->
+  <g opacity="0.55">
+    <g class="strip">
+      <rect x="0" y="14" width="1700" height="34" fill="#1d1640"/>
+      <rect x="0" y="14" width="1700" height="34" fill="url(#holes)"/>
+    </g>
+    <g class="strip2">
+      <rect x="-400" y="292" width="2000" height="34" fill="#0f2a33"/>
+      <rect x="-400" y="292" width="2000" height="34" fill="url(#holes)"/>
+    </g>
+  </g>
+
+  <!-- particles -->
+  <g>
+    <circle class="p" cx="90" cy="120" r="3"/><circle class="p" cx="170" cy="240" r="2"/>
+    <circle class="p" cx="260" cy="90" r="2.5"/><circle class="p" cx="980" cy="110" r="3"/>
+    <circle class="p" cx="1060" cy="230" r="2"/><circle class="p" cx="1130" cy="140" r="2.5"/>
+    <circle class="p" cx="400" cy="270" r="2"/><circle class="p" cx="820" cy="260" r="2.5"/>
+    <circle class="p" cx="700" cy="70" r="2"/><circle class="p" cx="520" cy="80" r="1.8"/>
+  </g>
+
+  <!-- light sweep -->
+  <rect class="sw" x="0" y="0" width="420" height="340" fill="url(#sweep)" opacity="0.6"/>
+
+  <!-- kinetic title -->
+  <g text-anchor="middle">
+    <text class="l" x="210" y="190" style="animation-delay:0s">M</text>
+    <text class="l" x="293" y="190" style="animation-delay:.06s">O</text>
+    <text class="l" x="366" y="190" style="animation-delay:.12s">T</text>
+    <text class="l" x="412" y="190" style="animation-delay:.18s">I</text>
+    <text class="l" x="465" y="190" style="animation-delay:.24s">O</text>
+    <text class="l" x="545" y="190" style="animation-delay:.30s">N</text>
+    <text class="l" x="660" y="190" style="animation-delay:.42s">S</text>
+    <text class="l" x="727" y="190" style="animation-delay:.48s">T</text>
+    <text class="l" x="800" y="190" style="animation-delay:.54s">U</text>
+    <text class="l" x="875" y="190" style="animation-delay:.60s">D</text>
+    <text class="l" x="930" y="190" style="animation-delay:.66s">I</text>
+    <text class="l" x="990" y="190" style="animation-delay:.72s">O</text>
+  </g>
+
+  <!-- typed subtitle -->
+  <g clip-path="url(#type)">
+    <text class="sub" x="320" y="262">$ prompt  &#8594;  storyboard  &#8594;  render  &#8594;  mp4</text>
+  </g>
+  <rect class="cur" x="902" y="242" width="12" height="26"/>
+
+  <!-- REC badge -->
+  <g transform="translate(1056 70)">
+    <rect x="0" y="0" width="92" height="34" rx="17" fill="#ffffff10" stroke="#ffffff30"/>
+    <circle class="rec" cx="22" cy="17" r="7" fill="#ff4d6d"/>
+    <text x="38" y="23" font-family="system-ui, sans-serif" font-size="16" font-weight="800" fill="#ffffff">REC</text>
+  </g>
+</svg>
