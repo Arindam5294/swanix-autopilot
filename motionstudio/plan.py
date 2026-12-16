@@ -52,16 +52,45 @@ Rules: first scene type title (a hook), last scene type cta. Never invent statis
 Narration must match what is on screen. Keep on-screen text short."""
 
 
+def _gemini_models(k):
+    """Preferred model first, then Google's rolling alias, then whatever flash model the key can list."""
+    seen = []
+    for m in (os.environ.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash"):
+        if m and m not in seen:
+            seen.append(m)
+    try:
+        import json as _j, urllib.request as _u
+        req = _u.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", headers={"x-goog-api-key": k})
+        with _u.urlopen(req, timeout=30) as r:
+            ms = _j.loads(r.read()).get("models", [])
+        names = [x["name"].split("/", 1)[-1] for x in ms if "generateContent" in x.get("supportedGenerationMethods", [])]
+        flash = [n for n in names if "flash" in n and "image" not in n and "tts" not in n and "live" not in n]
+        flash.sort(key=lambda n: ("preview" in n or "exp" in n, "lite" in n, n), reverse=False)
+        for n in flash:
+            if n not in seen:
+                seen.append(n)
+    except Exception as e:
+        print(f"gemini list models failed: {e}")
+    return seen
+
+
 def _gemini(p):
     k = os.environ.get("GEMINI_API_KEY")
     if not k:
         raise RuntimeError("no GEMINI_API_KEY")
-    m = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
     body = {"contents": [{"parts": [{"text": p}]}],
             "generationConfig": {"temperature": 0.6, "responseMimeType": "application/json", "maxOutputTokens": 8192}}
-    d = swanix_ai.http(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", body,
-                       {"x-goog-api-key": k}, timeout=180)
-    return "".join(x.get("text", "") for x in d["candidates"][0]["content"]["parts"])
+    last = None
+    for m in _gemini_models(k)[:6]:
+        try:
+            d = swanix_ai.http(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", body,
+                               {"x-goog-api-key": k}, timeout=180)
+            print(f"gemini model: {m}")
+            return "".join(x.get("text", "") for x in d["candidates"][0]["content"]["parts"])
+        except Exception as e:
+            last = e
+            print(f"gemini {m} failed: {e}")
+    raise RuntimeError(f"all gemini models failed: {last}")
 
 
 def _groq(p):
