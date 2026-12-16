@@ -34,3 +34,4 @@ Every post, newest last.
 | 2026-12-12 07:17 | GTA 6 Mein Lucia Ka Car Reaction CRAZY Hai 🚗 #shorts |  |  |
 | 2026-12-14 05:20 | Techno Gamerz Vice City Mein GTA 6 Explore Kar Rahe The 😱 #s |  |  |
 | 2026-12-15 11:49 | GTA 6 is FINALLY Released Worldwide! 🔥 #shorts |  |  |
+| 2026-12-16 22:26 | MrBeast tries 6 STARS in GTA 6 🚨 #shorts |  |  |
