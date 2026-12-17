@@ -214,6 +214,17 @@ def build(ch, assets, name="hero"):
 
 
 # ---------------------------------------------------------------- procedural actions
+def action_fcurves(action):
+    """Blender <= 4.3: action.fcurves. Blender 4.4+/5.x layered actions: layers -> strips -> channelbags."""
+    if hasattr(action, "fcurves"):
+        return list(action.fcurves)
+    out = []
+    for layer in getattr(action, "layers", []):
+        for strip in layer.strips:
+            for cb in getattr(strip, "channelbags", []):
+                out += list(cb.fcurves)
+    return out
+
 def _axis(rig, bone, world_axis):
     m = rig.data.bones[bone].matrix_local.to_3x3().inverted()
     return (m @ Vector(world_axis)).normalized()
@@ -299,7 +310,7 @@ def animate(rig, ch, story, fps, start=(0.0, 0.0)):
         path.append(tuple(loc))
     bpy.ops.object.mode_set(mode="OBJECT")
     if rig.animation_data and rig.animation_data.action:
-        for fc in rig.animation_data.action.fcurves:
+        for fc in action_fcurves(rig.animation_data.action):
             for k in fc.keyframe_points:
                 k.interpolation = "LINEAR"
     return path

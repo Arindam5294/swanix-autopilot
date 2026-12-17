@@ -36,7 +36,8 @@ sc.frame_start, sc.frame_end = 1, frames
 sc.render.image_settings.file_format = "PNG"
 sc.render.filepath = out + "f_"
 oidn = fx.quality(sc, bl, W, H)
-REPORT["denoiser"] = "OpenImageDenoise" if sc.cycles.use_denoising else "none in this Blender build (ffmpeg denoise pass instead)"
+REPORT["blender"] = bpy.app.version_string
+REPORT["denoiser"] = "OpenImageDenoise" if sc.cycles.use_denoising else "none in this Blender build (external OIDN / ffmpeg pass)"
 AUX = (out + "aux/") if (not sc.cycles.use_denoising and bl.get("denoise", True) and bl.get("external_denoise", True)) else None
 story = fx.story_clock(frames, fps, spec.get("slowmo"))
 fxo = spec.get("fx") or {}
@@ -172,7 +173,10 @@ def hero():
         REPORT["lightning"] = f"{len(strikes)} strikes"
 
     REPORT["shake"] = fx.shake(cam, story, fps, spec.get("shake", "run"), A.get("shakify"), kicks)
-    fx.compositor(sc, spec.get("post", {}), AUX)
+    try:
+        fx.compositor(sc, spec.get("post", {}), AUX)
+    except Exception as e:  # Blender 5 moved the compositor to node groups; render without it rather than fail
+        REPORT["compositor"] = f"skipped ({e.__class__.__name__}: {str(e)[:80]})"
 
 
 def classic():
@@ -288,7 +292,10 @@ def classic():
         tgt.location = yup(k.get("target", [0, 1.5, 0])); tgt.keyframe_insert("location", frame=f)
     REPORT["shake"] = fx.shake(cam, story, fps, spec.get("shake"), A.get("shakify"), [(p.get("at", 1), 0.8) for p in spec.get("physics", [])])
     bpy.ops.ptcache.bake_all(bake=True)
-    fx.compositor(sc, dict({"haze": 0.0, "glow": 0.6, "dispersion": 0.0}, **spec.get("post", {})), AUX)
+    try:
+        fx.compositor(sc, dict({"haze": 0.0, "glow": 0.6, "dispersion": 0.0}, **spec.get("post", {})), AUX)
+    except Exception as e:
+        REPORT["compositor"] = f"skipped ({e.__class__.__name__}: {str(e)[:80]})"
 
 
 if spec.get("stage") == "storm-road" or spec.get("character") or spec.get("fx"):
