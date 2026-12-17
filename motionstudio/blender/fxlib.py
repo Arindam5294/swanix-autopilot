@@ -222,14 +222,17 @@ def bolt(at_frame, target, total, coll, rnd, color="#cfe8ff", sky=None, flash=No
     on = [at_frame, at_frame + 1, at_frame + 3]
     for o in obs:
         _show(o, on, total)
-    bpy.ops.object.light_add(type="POINT", location=Vector(target) + Vector((0, 0, 1.5)))
-    L = bpy.context.object; L.data.color = hexcol(color)[:3]; L.data.shadow_soft_size = 0.3
-    for f, e in ((at_frame - 1, 0), (at_frame, flash or 60000), (at_frame + 1, (flash or 22000) * 0.35), (at_frame + 2, 0),
-                 (at_frame + 3, (flash or 22000) * 0.6), (at_frame + 5, 0)):
+    # Flash light sits high above the strike and peaks at a clamped energy: a ground-level 60 kW point light
+    # blew the wet road out to pure white on strike frames. The bolt itself stays bright (emission 90).
+    peak = min(float(flash or 12000), 20000.0)
+    bpy.ops.object.light_add(type="POINT", location=Vector(target) + Vector((0, 0, 5.0)))
+    L = bpy.context.object; L.data.color = hexcol(color)[:3]; L.data.shadow_soft_size = 1.5
+    for f, e in ((at_frame - 1, 0), (at_frame, peak), (at_frame + 1, peak * 0.35), (at_frame + 2, 0),
+                 (at_frame + 3, peak * 0.6), (at_frame + 5, 0)):
         L.data.energy = e; L.data.keyframe_insert("energy", frame=max(1, f))
     if world_node is not None:
         s = world_node.inputs["Strength"]
-        for f, v in ((at_frame - 1, base_world), (at_frame, base_world * 4), (at_frame + 2, base_world), (at_frame + 3, base_world * 2.5), (at_frame + 5, base_world)):
+        for f, v in ((at_frame - 1, base_world), (at_frame, base_world * 2.2), (at_frame + 2, base_world), (at_frame + 3, base_world * 1.6), (at_frame + 5, base_world)):
             s.default_value = v; s.keyframe_insert("default_value", frame=max(1, f))
     return obs
 
