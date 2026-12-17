@@ -30,6 +30,53 @@ voices it with Kokoro, captions it with WhisperX, scores it, and sends the MP4 t
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
+<div align="center">
+
+<img src="assets/readme/hero-header.svg" alt="Motion Studio by Swanix Labs: launch videos from code. No AI slop." width="100%"/>
+
+<img src="assets/readme/hero.gif" alt="Hero shot: a neon-suited runner bursts through glass in slow motion with lightning, afterimages and sparks, rendered in Blender from a JSON brief" width="300"/>
+
+**Launch videos from code. No AI slop.** Every frame here is rendered from a JSON brief: real physics, real light, zero AI imagery.
+
+[![Motion FX](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-fx.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-fx.yml)
+[![Motion Cinema](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-cinema.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-cinema.yml)
+[![Motion Studio](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-studio.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-studio.yml)
+<br/>
+![Cost](https://img.shields.io/badge/cost-%240-3cf2a6?style=flat-square)
+![AI imagery](https://img.shields.io/badge/AI_imagery-none-ff7a1a?style=flat-square)
+![Blender](https://img.shields.io/badge/Blender-4.3_Cycles-e87d0d?style=flat-square&logo=blender&logoColor=white)
+![Remotion](https://img.shields.io/badge/Remotion-three.js-0B84F3?style=flat-square)
+
+</div>
+
+## ✨ The effects
+
+| | Effect | Brief |
+|:-:|---|---|
+| <img src="assets/readme/fx-shake.gif" width="150"/> | **Camera shake**: real handheld captures (Camera Shakify CC0 data) plus a kick on every hit | `"shake": {"style": "run", "amount": 0.7}` |
+| <img src="assets/readme/fx-afterimage.gif" width="150"/> | **Afterimage trail**: glowing speed ghosts that fade behind a moving body | `"fx": {"afterimage": {"every": 2, "count": 7, "color": "#22e6ff"}}` |
+| <img src="assets/readme/fx-lightning.gif" width="150"/> | **Lightning**: branching bolts, flash light, sky flash, debris, electric arcs on the body | `"fx": {"lightning": {"strikes": [0.7, 2.35, 4.1], "arcs": true}}` |
+| <img src="assets/readme/fx-shatter.gif" width="150"/> | **Glass shatter**: Voronoi shards cleaned with PyMeshFix + PyMeshLab, slow motion | `"physics": [{"type": "shatter", "at": 2.35, "pieces": 56}], "slowmo": [{"from": 2.1, "to": 3.4, "rate": 0.28}]` |
+| <img src="assets/readme/fx-character.gif" width="150"/> | **Character**: MakeHuman CC0 body, own rig + run cycle, neon / toon / silhouette styles | `"character": {"body": "male", "build": "athletic", "style": "neon", "action": "run"}` |
+| <img src="assets/readme/fx-smoke-fire.gif" width="150"/> | **Fire, smoke, sparks** (three.quarks) with Rapier physics | `"particles": [{"preset": "fire"}, {"preset": "smoke", "rate": 0.7}]` |
+| <img src="assets/readme/fx-post.gif" width="150"/> | **Film post**: bloom, depth of field, glass bevels, glowing grid floor, grade | `"post": {"bloom": 1.0, "dof": {"focus": 8}, "vignette": 0.5}` |
+
+## 🚀 Quick start
+
+1. Open **Actions → Motion FX → Run workflow**.
+2. Brief: `motionstudio/examples/blender_hero.json` (the hero shot above) or `motionstudio/examples/fx_demo.json`, or paste your own JSON.
+3. Wait for the run, then download the `motion-fx-<run id>` artifact: MP4, contact sheet, brief and credits.
+
+```bash
+# locally
+python motionstudio/fx_run.py --brief motionstudio/examples/blender_hero.json   # needs Blender 4.3+
+python motionstudio/fx_run.py --brief motionstudio/examples/fx_demo.json        # needs Node 22 (Remotion)
+```
+
+<div align="center"><sub>Built by <b>Swanix Labs</b> · licences of every tool are listed in <a href="#-credits--licences">Credits & licences</a></sub></div>
+
+---
+
 ## ⚡ How to run (from your phone)
 
 1. Open the repo in the GitHub app or browser → **Actions** tab.
