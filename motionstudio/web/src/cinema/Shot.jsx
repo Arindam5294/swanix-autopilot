@@ -13,10 +13,11 @@ import { SETS, riseUpdate } from "./sets";
 import { poseAt, exprAt, blinkAt, mouthAt } from "./rig";
 import { look as lookFor } from "./looks";
 import { clamp, smooth, lerp, track } from "./mathx";
+import { buildFxLayer, useFxBake } from "../fx/layer";
 
 const _v = new THREE.Vector3(), _dir = new THREE.Vector3();
 
-function World({ film, shot }) {
+function World({ film, shot, baked }) {
   const { gl, scene, camera, size } = useThree();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -60,10 +61,13 @@ function World({ film, shot }) {
     if (film.shadowMap) for (const l of [key, set.lamp].filter(Boolean)) l.shadow.mapSize.set(film.shadowMap, film.shadowMap);
     if (film.noShadows) gl.shadowMap.enabled = false;
     const prevCam = camera.clone();
-    return { set, root, cast, post, paper, prevCam };
+    // optional FX layer (shot.fx): Rapier physics, three.quarks particles, shader background
+    const fx = shot.fx ? buildFxLayer({ seed: shot.seed || 7, ...shot.fx }, baked, fps) : null;
+    if (fx) root.add(fx.group);
+    return { set, root, cast, post, paper, prevCam, fx };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useLayoutEffect(() => () => { world.post.dispose(); scene.environment?.dispose?.(); }, [world, scene]);
+  useLayoutEffect(() => () => { world.fx?.dispose(); world.post.dispose(); scene.environment?.dispose?.(); }, [world, scene]);
 
   const lk = lookFor(shot.look || film.look);
   const lines = film.lines || [];
@@ -73,6 +77,7 @@ function World({ film, shot }) {
     const gt = shot.start + tt; // film time
     const beat = (gt + (film.beatOffset || 0)) * (film.bpm || 112) / 60;
     world.set.update(tt, { beat });
+    if (world.fx) world.fx.update(fref.current, size.width, size.height); // frame-exact (shutter samples reuse it)
     if (world.paper) riseUpdate(world.set.risers, tt + (shot.riseOffset ?? 0));
     const ev = evalCamera(shot.camera, tt, shot.dur);
     applyCamera(camera, ev);
@@ -151,11 +156,13 @@ function World({ film, shot }) {
 }
 
 export const Shot = ({ film, shot }) => {
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
+  const baked = useFxBake(shot.fx, fps, Math.round(shot.dur * fps) + 2);
+  if (!baked) return null;
   return (
     <ThreeCanvas width={width} height={height} gl={{ antialias: false, powerPreference: "high-performance" }}
       camera={{ fov: 35, near: 0.08, far: 400, position: [0, 2, 8] }}>
-      <World film={film} shot={shot} />
+      <World film={film} shot={shot} baked={baked} />
     </ThreeCanvas>
   );
 };

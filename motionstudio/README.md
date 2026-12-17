@@ -263,6 +263,78 @@ Skipped on purpose: ComfyUI / LTX-Video (AI imagery, GPU), any generated music. 
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
+## 💥 Motion FX
+
+A third button, **Motion FX** (`.github/workflows/motion-fx.yml`), plus an FX layer that Motion Cinema shots can use.
+It runs on the free CPU-only GitHub runner and costs nothing: no paid APIs, no AI imagery and no generated music.
+
+```bash
+python motionstudio/fx_run.py --brief motionstudio/examples/fx_demo.json      # -> motionstudio/out/fx/motion-fx.mp4
+python motionstudio/fx_run.py --brief '{"engine":"blender","duration":3,"physics":[{"type":"shatter","at":0.8}]}'
+```
+
+| Tool | What it does here | Version (pinned) | Licence |
+|---|---|---|---|
+| [Rapier](https://rapier.rs) `@dimforge/rapier3d-compat` | rigid-body physics (shatter, collapse, crates, debris). Runs once with a fixed step of 4 substeps per video frame and stores every pose per frame, so out-of-order and parallel renders get identical frames | 0.21.0 | Apache-2.0 |
+| [three.quarks](https://github.com/Alchemist0823/three.quarks) | particles: `fire`, `sparks`, `smoke`, `magic` (a glowing trail that follows a path). Seeded RNG, one video frame per step, rebuilt and re-simulated when a render goes back to an earlier frame | 0.16.0 (the last release that supports three 0.180) | MIT |
+| [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing) | film post for the FX engine: bloom, depth of field, chromatic aberration, film grain, vignette, ACES tone mapping. Motion Cinema shots keep their own `post.js` / `looks.js` pipeline | 6.39.6 | Zlib |
+| Shader backgrounds (`web/src/fx/shaders.js`) | `aurora` (fbm noise), `gradient` (mesh gradient), `glitch` (block shift + RGB split + scanlines), `plasma`, `grid` (synthwave horizon). Original GLSL written for this repo | – | same as the repo |
+| [Tone.js](https://tonejs.github.io) | **sound effects only**: whoosh, hit, click, impact, riser, shatter. Rendered offline (`Tone.Offline`) in the headless Chromium that Remotion already downloads (driven by puppeteer-core), seeded, then mixed under the licensed music. Off unless the brief sets `"sfx"` | tone 15.1.22, puppeteer-core 24.22.0 | MIT, Apache-2.0 |
+| [Blender](https://www.blender.org) (headless) | opt-in `engine: "blender"`: `blender/scene.py` builds the scene, Bullet rigid bodies run the physics, and Cycles renders on the CPU. Slow, so by default it renders at most 3 s at half resolution with 24 samples. The workflow installs Blender only when this engine is picked | Ubuntu's `blender` package | GPL (run as a separate program; nothing linked) |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | already available as the `hyperframes` engine of Motion Studio (HTML + GSAP → MP4, headless Chrome, CPU) | 0.10.46 | Apache-2.0 |
+
+### FX brief (JSON)
+
+```json
+{
+  "engine": "fx",                       // fx (default) | blender
+  "aspect": "4:5",                      // 9:16 | 4:5 | 1:1 | 16:9   (or "size": [w, h])
+  "duration": 10, "seed": 7,
+  "background": {"shader": "aurora", "colors": ["#04060f", "#2a7fff", "#ff4fd8"], "intensity": 0.75, "speed": 1},
+  "camera": [{"t": 0, "pos": [0, 1.6, 11], "target": [0, 2.2, 0], "fov": 42}, {"t": 4, "pos": [3.5, 2.4, 7], "target": [0, 1.4, 0]}],
+  "physics": [
+    {"type": "shatter",  "at": 3.0, "pos": [0, 0, 0], "size": [3.2, 4.2, 0.18], "pieces": [7, 9], "force": 7, "material": "glass"},
+    {"type": "collapse", "at": 6.6, "pos": [3, 0, -2], "grid": [3, 5], "crate": 0.75, "dir": -1},
+    {"type": "crates",   "at": 1.0, "count": 8, "every": 0.18},
+    {"type": "debris",   "at": 2.0, "pos": [0, 0, 0], "count": 40, "force": 5}
+  ],
+  "particles": [
+    {"preset": "fire",   "pos": [-2, 0, -1], "start": 3.6, "end": 9, "size": 1.3},
+    {"preset": "sparks", "pos": [0, 2.3, 0.3], "start": 3.0, "burst": true, "size": 2.5},
+    {"preset": "smoke",  "pos": [-2, 0.8, -1], "start": 3.9, "rate": 0.8},
+    {"preset": "magic",  "pos": [0, 1.6, 1.5], "start": 0, "end": 3, "radius": 1.6}
+  ],
+  "post": {"bloom": 1.0, "bloomThreshold": 0.6, "grain": 0.1, "vignette": 0.5, "ca": 0.0012, "dof": {"focus": 8, "range": 5, "bokeh": 2.5}},
+  "titles": [{"kicker": "Motion Studio", "text": "Real physics.", "at": 0.4, "dur": 2.4, "y": 0.12}],
+  "sfx": true,                          // false (default) | true (all cues) | "impacts" | [{"t": 1.2, "kind": "impact", "gain": 0.9}]
+  "music": "none",                      // none | auto | catalog key | URL (licensed recordings only)
+  "blender": {"samples": 24, "scale": 0.5, "fps": 24, "max_seconds": 3}
+}
+```
+
+Materials for physics: `glass`, `crate`, `concrete`, `neon` (plus `color`). Set any post value to `0` to turn that effect off.
+Every physics hit also adds a short camera shake unless the brief gives its own `"shakes"`.
+
+**In Motion Cinema**, paste a JSON brief with `"fx"` (applies to every shot) and/or `"shot_fx": {"<shot index>": {...}}`
+(the indices from `shotlist.md`) using the same `physics` / `particles` / `background` keys, and `"sfx": true` or `"impacts"`
+for Tone.js sound effects on cuts, titles and physics hits.
+
+### Evaluated and not used
+
+| Tool | Why not |
+|---|---|
+| LYGIA shader library | Dual-licensed Prosperity 3.0 (commercial use only as a 30-day trial) / Patron. That does not fit a public repo whose videos may be used commercially, so the shader backgrounds are original GLSL instead |
+| `@react-three/postprocessing` | v3.2 needs `@react-three/fiber` ≥ 9.7 and this repo pins 9.3.0; the `postprocessing` library is driven directly instead (same effects) |
+| Jolt Physics | Rapier already gives deterministic rigid bodies in WebAssembly inside the same Remotion render; a second physics engine adds weight and no new result |
+| Godot | a game engine with its own editor and export pipeline; frame-exact headless video export would need a separate project per video |
+| Unreal Engine MCP | needs a desktop Unreal Editor with a GPU and an interactive MCP session; cannot run on a free CPU runner |
+
+### AI generators (GPU, off by default)
+
+`gpu_hooks.AI_HOOKS` documents ComfyUI, Wan2.2, LTX-2, TRELLIS.2, ACE-Step, MMAudio and Chatterbox. None is called by any
+workflow. `gpu_hooks.ai_hook(name, brief_hooks)` returns True only when the brief lists the hook in `"ai_hooks"`, the runner has
+`MS_ALLOW_AI_HOOKS=1`, and a CUDA GPU is present. Check each model's licence before commercial use (several have non-commercial weights).
+
 ## 🛠️ Troubleshooting
 
 | Symptom | Fix |
@@ -291,6 +363,11 @@ motionstudio/
 ├── manim/scenes.py   # Manim scene that plays a plan
 ├── cinema/           # Motion Cinema: design · director · voice/lip-sync · beats · music · finish
 ├── cinema_run.py     # Motion Cinema CLI (= motion-cinema.yml inputs)
+├── fx_run.py         # Motion FX CLI (= motion-fx.yml): physics, particles, shaders, film post, SFX
+├── blender/scene.py  # opt-in Blender headless engine (Cycles CPU + Bullet)
+├── examples/         # fx_demo.json
+├── web/src/fx/       # Rapier physics · three.quarks particles · shader backgrounds · FX composition
+├── web/sfx/          # Tone.js offline SFX renderer
 ├── skills/           # distilled prompt notes with attribution (+ characters, cinematography, in-this-town)
 └── assets/           # animated SVGs for this README
 ```
@@ -301,6 +378,8 @@ Motion Studio is glue code. It installs the tools above from npm/PyPI at run tim
 Remotion has its own [licence](https://www.remotion.dev/license) (free for individuals and small teams; companies may need a licence).
 Manim (MIT), Motion Canvas / Revideo (MIT), three.js (MIT), GSAP ([standard licence](https://gsap.com/standard-license), free), anime.js (MIT), pixi.js (MIT), rough.js (MIT),
 HyperFrames (Apache-2.0), Kokoro (Apache-2.0), WhisperX (BSD-2), faster-whisper (MIT), openai/whisper (MIT), auto-editor (Unlicense), Spleeter (MIT),
-edge-tts (LGPL-3.0, used as a package), FFmpeg (LGPL/GPL). OpenMontage is AGPL-3.0: only ideas are referenced, no code.
+edge-tts (LGPL-3.0, used as a package), FFmpeg (LGPL/GPL).
+Motion FX: Rapier `@dimforge/rapier3d-compat` 0.21.0 (Apache-2.0), three.quarks 0.16.0 (MIT), postprocessing 6.39.6 (Zlib), Tone.js 15.1.22 (MIT),
+puppeteer-core 24.22.0 (Apache-2.0), Blender (GPL-2.0-or-later, run as a separate program). LYGIA (Prosperity/Patron) is not used. OpenMontage is AGPL-3.0: only ideas are referenced, no code.
 Skill notes in `skills/` are our own summaries with links to their sources. Wikimedia Commons media keep their own licences.
 Banner, dividers and pipeline art are hand-written SVG in this folder.

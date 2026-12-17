@@ -9,7 +9,7 @@ Pipeline: design system (palette/look/grammar) -> script lines -> voice (your fi
 three.js render (motion blur, DoF, bloom, flare, light leak, film look) -> music edit + ducking -> MP4.
 Outputs in motionstudio/out/cinema/: motion-cinema.mp4, film.json, shotlist.md, design.json, credits.txt, report.json.
 """
-import argparse, json, os, pathlib, shutil, sys, time
+import argparse, json, os, pathlib, shutil, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from util import MS, log, tool, REPORT, save_json, duration, gpu_available  # noqa: E402
@@ -113,6 +113,15 @@ def main(argv=None):
         film["size"] = [int(W * q["scale"]) // 2 * 2, int(H * q["scale"]) // 2 * 2]
     film["msaa"], film["objectBlur"] = q["msaa"], q["objectBlur"]
     total = plan["end"]
+    # FX layer from a JSON brief: "fx" applies to every shot, "shot_fx": {"<shot index>": {...}} to one shot
+    # (indices as in shotlist.md). Same keys as fx_run.py: physics, particles, background.
+    if script.get("kind") == "json" or script.get("fx") or script.get("shot_fx"):
+        for i, s in enumerate(film["shots"]):
+            spec = {**(script.get("fx") or {}), **((script.get("shot_fx") or {}).get(str(i)) or {})}
+            if spec:
+                s["fx"] = {k: spec[k] for k in ("physics", "particles", "background", "seed") if k in spec}
+        if any("fx" in s for s in film["shots"]):
+            tool("fx layer (rapier / three.quarks / shaders)", "used", f"{sum('fx' in s for s in film['shots'])} shots")
 
     # 6. voice track + lip-sync bake
     if used and "user audio" not in used:
@@ -151,6 +160,8 @@ def main(argv=None):
     mus = finish.music_edit(mpath, moff, total, film["shots"], work / "music_edit.wav") if mpath else None
     final = out / "motion-cinema.mp4"
     finish.mux(str(raw), voice_track, mus, str(final))
+    if script.get("sfx"):
+        add_sfx(film, script["sfx"], final, total, work, a.seed)
     credits += [f"Voice: {', '.join(sorted(used))} (opt-in TTS)" if used and "user audio" not in used else ("Voice: user recording" if used else "Voice: none")]
     credits += ["Code borrowed/adapted (see motionstudio/README.md#credits): Lemo-Opuscar DoF (MIT), Cinetic rhythm analysis (MIT), Humanoit pose/voice-bake ideas (MIT), anidoodle doodle idea (Apache-2.0), papercraft rules (MIT), EffectCraft effect families (MIT/Apache-2.0), OpenDesign workflow (Apache-2.0)."]
     (out / "credits.txt").write_text("\n\n".join(credits) + "\n")
@@ -163,6 +174,34 @@ def main(argv=None):
     log(f"done: {final} ({REPORT['size_mb']} MB, {REPORT['seconds']} s) in {REPORT['elapsed_s']} s")
     summary(film, credits)
     return final
+
+
+def add_sfx(film, mode, final, total, work, seed):
+    """Tone.js SFX (no music) on cuts / titles / physics hits, mixed under the existing voice + music."""
+    import fx_run
+    if isinstance(mode, list):
+        ev = mode
+    else:
+        ev = []
+        for s in film["shots"]:
+            for p in (s.get("fx") or {}).get("physics", []):
+                ev.append({"t": s["start"] + p.get("at", 1), "kind": fx_run.IMPACT_SFX.get(p.get("type"), "impact"), "gain": 0.9})
+            if mode != "impacts" and s["start"] > 0 and ("whipIn" in s["camera"] or s.get("flashIn")):
+                ev.append({"t": max(0, s["start"] - 0.2), "kind": "whoosh", "gain": 0.6})
+        if mode != "impacts":
+            ev += [{"t": t.get("at", 0), "kind": "click", "gain": 0.35} for t in film.get("titles", [])]
+    if not ev:
+        tool("tone.js sfx", "off", "no cues found"); return
+    try:
+        wav = fx_run.render_sfx(sorted(ev, key=lambda e: e["t"]), total, work / "sfx.wav", seed)
+        tmp = final.with_suffix(".sfx.mp4")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(final), "-i", str(wav), "-filter_complex",
+                        "[0:a][1:a]amix=inputs=2:duration=first:normalize=0:weights=1 0.45,alimiter=limit=0.89[a]",
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", str(tmp)], check=True)
+        tmp.replace(final)
+        tool("tone.js sfx", "used", f"{len(ev)} cues")
+    except Exception as e:
+        tool("tone.js sfx", "failed", str(e)[:200])
 
 
 def shotlist(film):

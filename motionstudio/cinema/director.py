@@ -36,7 +36,9 @@ def parse(brief):
         s = json.loads(b)
         s["kind"] = "town" if s.get("template") == "in-this-town" else "json"
         if s["kind"] == "town":
-            return _town(s.get("brief") or " ".join(x.get("line", "") for x in s.get("scenes", [])), s)
+            t = _town(s.get("brief") or " ".join(x.get("line", "") for x in s.get("scenes", [])), s)
+            t.update({k: s[k] for k in ("fx", "shot_fx", "sfx") if k in s})  # FX layer + SFX pass through
+            return t
         lines = []
         for i, sc in enumerate(s.get("scenes", [])):
             if sc.get("line"):

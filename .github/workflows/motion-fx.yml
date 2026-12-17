@@ -1,0 +1,104 @@
+name: Motion FX (physics + particles + shaders + film post -> MP4)
+# Separate button. Paste an FX JSON brief (see motionstudio/README.md#-motion-fx) or leave the default demo.
+# Rapier physics, three.quarks particles, shader backgrounds, pmndrs postprocessing, Tone.js SFX.
+# engine=blender renders with Blender headless (Cycles CPU, slow; installed only for that engine).
+# CPU-only free runner, zero paid APIs, no AI imagery, no generated music.
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: "FX JSON brief, or a path in the repo (default: the demo)"
+        required: true
+        default: "motionstudio/examples/fx_demo.json"
+      engine:
+        description: "Renderer (blender = opt-in, slow: max 3 s at half resolution by default)"
+        type: choice
+        default: fx
+        options: [brief, fx, blender]
+      sfx:
+        description: "Sound effects (Tone.js, never music): brief = as the JSON says"
+        type: choice
+        default: brief
+        options: [brief, "on", impacts, "off"]
+      music:
+        description: "brief | none | auto | a catalog key or URL (licensed recordings only, credited)"
+        required: false
+        default: "brief"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: motionstudio/requirements-cinema.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: motionstudio/web/package-lock.json
+
+      - name: Cache the Remotion browser
+        uses: actions/cache@v4
+        with:
+          path: motionstudio/web/node_modules/.remotion
+          key: mfx-v1-${{ runner.os }}-${{ hashFiles('motionstudio/web/package-lock.json') }}
+          restore-keys: mfx-v1-${{ runner.os }}-
+
+      - name: Resolve the brief
+        env: { IN_BRIEF: "${{ inputs.brief }}", IN_ENGINE: "${{ inputs.engine }}", IN_SFX: "${{ inputs.sfx }}", IN_MUSIC: "${{ inputs.music }}" }
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          b = os.environ["IN_BRIEF"].strip()
+          fx = json.loads(pathlib.Path(b).read_text() if not b.startswith("{") else b)
+          if os.environ["IN_ENGINE"] != "brief": fx["engine"] = os.environ["IN_ENGINE"]
+          s = os.environ["IN_SFX"]
+          if s != "brief": fx["sfx"] = {"on": True, "impacts": "impacts", "off": False}[s]
+          m = os.environ["IN_MUSIC"].strip()
+          if m and m != "brief": fx["music"] = m
+          pathlib.Path("/tmp/fx_brief.json").write_text(json.dumps(fx))
+          with open(os.environ["GITHUB_ENV"], "a") as f: f.write(f"FX_ENGINE={fx.get('engine', 'fx')}\n")
+          print("engine:", fx.get("engine", "fx"), "sfx:", fx.get("sfx", False), "music:", fx.get("music", "none"))
+          PY
+
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Blender (only for engine=blender)
+        if: env.FX_ENGINE == 'blender'
+        run: sudo apt-get install -y -qq --no-install-recommends blender && blender --version | head -1
+
+      - name: Python packages
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q -r motionstudio/requirements-cinema.txt
+
+      - name: Node packages (Remotion, three.js, Rapier, three.quarks, postprocessing, Tone.js)
+        working-directory: motionstudio/web
+        run: npm ci --no-audit --no-fund --loglevel=error && npx remotion browser ensure
+
+      - name: Render
+        run: python motionstudio/fx_run.py --brief /tmp/fx_brief.json
+
+      - name: Upload the MP4 + brief + credits
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion-fx-${{ github.run_id }}
+          path: motionstudio/out/fx/
+          if-no-files-found: warn
+          retention-days: 14

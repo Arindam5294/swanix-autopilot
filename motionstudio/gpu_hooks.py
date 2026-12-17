@@ -152,3 +152,41 @@ def realesrgan_upscale(src, out, w, h):
         return out
     except Exception as e:
         return _skip("real-esrgan", f"failed: {e}")
+
+
+# ---------------------------------------------------------------- AI / GPU generators (OFF by default)
+# Documented stubs only. Motion Studio's rule is no AI-generated imagery and no generated music by default,
+# so none of these is called by any workflow. A hook can only run when ALL of these hold:
+#   1. the brief JSON names it, e.g. "ai_hooks": ["mmaudio"]
+#   2. the env var MS_ALLOW_AI_HOOKS=1 is set on the runner (never set in the shipped workflows)
+#   3. the runner has a CUDA GPU (util.gpu_available) and the tool is installed there by you
+# Otherwise ai_hook() records "off" in the job summary and returns None. Licences: check each model's card
+# before commercial use (several have non-commercial weights).
+AI_HOOKS = {
+    "comfyui": ("https://github.com/comfyanonymous/ComfyUI", "GPL-3.0 (app); per-model weights", "node-graph image/video generation server"),
+    "wan2.2": ("https://github.com/Wan-Video/Wan2.2", "Apache-2.0 (code + weights)", "text/image-to-video, needs 24 GB+ VRAM for 720p"),
+    "ltx-2": ("https://github.com/Lightricks/LTX-2", "LTX-2 Community License (check revenue limits)", "audio+video generation model"),
+    "trellis.2": ("https://github.com/microsoft/TRELLIS.2", "MIT (code); check weights", "image-to-3D asset generation"),
+    "ace-step": ("https://github.com/ace-step/ACE-Step", "Apache-2.0", "music generation (AI music - never default)"),
+    "mmaudio": ("https://github.com/hkchengrex/MMAudio", "MIT (code); weights CC BY-NC 4.0", "video-to-audio foley generation"),
+    "chatterbox": ("https://github.com/resemble-ai/chatterbox", "MIT", "expressive TTS / voice cloning"),
+}
+
+
+def ai_hook(name, brief_hooks=()):
+    """Gate for the AI generators above. Returns True only when the brief, the env and a GPU all allow it;
+    the caller then runs the tool itself. This repo ships no call that passes the gate."""
+    if name not in AI_HOOKS:
+        return False
+    url, lic, what = AI_HOOKS[name]
+    if name not in (brief_hooks or ()):
+        tool(name, "off", f"{what} ({lic}) - AI generator, off by default")
+        return False
+    if os.environ.get("MS_ALLOW_AI_HOOKS") != "1":
+        tool(name, "off", "named in the brief but MS_ALLOW_AI_HOOKS=1 is not set")
+        return False
+    if not gpu_available():
+        tool(name, "skipped", "needs a CUDA GPU runner")
+        return False
+    tool(name, "available", f"gate open: install and call {url} on this runner")
+    return True
