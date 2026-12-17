@@ -243,6 +243,10 @@ Local: `cd motionstudio/web && npm ci && cd ../.. && pip install -r motionstudio
 
 Docs: [characters](skills/characters.md) · [cinematography](skills/cinematography.md) · [In-this-town template](skills/in-this-town.md).
 
+**Split render (CI):** the Motion Cinema workflow runs as `plan` (voice, music, shot list, lip-sync, `segments.json` cut on
+shot boundaries) → `render` (one parallel job per segment, each with its own timeout) → `stitch` (FFmpeg concat, upscale or
+RIFE on the GPU runner, music edit, mux, SFX). Locally, `cinema_run.py` still does everything in one go (`--stage all`).
+
 ### What was borrowed, and from where
 
 | Source | Licence | What Motion Cinema uses |
@@ -280,8 +284,42 @@ python motionstudio/fx_run.py --brief '{"engine":"blender","duration":3,"physics
 | [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing) | film post for the FX engine: bloom, depth of field, chromatic aberration, film grain, vignette, ACES tone mapping. Motion Cinema shots keep their own `post.js` / `looks.js` pipeline | 6.39.6 | Zlib |
 | Shader backgrounds (`web/src/fx/shaders.js`) | `aurora` (fbm noise), `gradient` (mesh gradient), `glitch` (block shift + RGB split + scanlines), `plasma`, `grid` (synthwave horizon). Original GLSL written for this repo | – | same as the repo |
 | [Tone.js](https://tonejs.github.io) | **sound effects only**: whoosh, hit, click, impact, riser, shatter. Rendered offline (`Tone.Offline`) in the headless Chromium that Remotion already downloads (driven by puppeteer-core), seeded, then mixed under the licensed music. Off unless the brief sets `"sfx"` | tone 15.1.22, puppeteer-core 24.22.0 | MIT, Apache-2.0 |
-| [Blender](https://www.blender.org) (headless) | opt-in `engine: "blender"`: `blender/scene.py` builds the scene, Bullet rigid bodies run the physics, and Cycles renders on the CPU. Slow, so by default it renders at most 3 s at half resolution with 24 samples. The workflow installs Blender only when this engine is picked | Ubuntu's `blender` package | GPL (run as a separate program; nothing linked) |
+| [Blender](https://www.blender.org) (headless) | opt-in `engine: "blender"`: `blender/scene.py` builds the scene and Cycles renders on the CPU with OpenImageDenoise, motion blur and an AgX grade. The workflow downloads Blender 4.3 only when this engine is picked and renders 12-frame chunks in parallel jobs, then one job encodes. See **Blender engine v2** below | 4.3.2 (official build) | GPL-2.0-or-later (run as a separate program; nothing linked) |
 | [HyperFrames](https://github.com/heygen-com/hyperframes) | already available as the `hyperframes` engine of Motion Studio (HTML + GSAP → MP4, headless Chrome, CPU) | 0.10.46 | Apache-2.0 |
+
+### Blender engine v2 (shake, afterimage, lightning, shatter, character)
+
+```bash
+python motionstudio/fx_run.py --brief motionstudio/examples/blender_hero.json     # 5 s hero shot (slow on CPU)
+python motionstudio/fx_run.py --brief motionstudio/examples/blender_shatter.json  # 3 s glass shatter, draft quality
+```
+
+Free tools added to the Blender engine. Everything GPL/AGPL is **fetched at run time** (`blender/setup_tools.py`, the workflow's
+pip step) and never committed here; versions are pinned to commits.
+
+| Tool | Brief option | What it does | Licence |
+|---|---|---|---|
+| [Camera Shakify](https://github.com/EatTheFuture/camera_shakify) shake data | `"shake": "handheld" \| "run" \| "subtle" \| "walk" \| "car" \| "closeup"` or `{"style": "run", "amount": 0.7}` | real captured handheld camera motion (its CC0 `shake_data.py`, parsed as data with `ast.literal_eval`) layered on the camera as delta transforms, plus a sharp decaying kick on every impact / lightning strike | data CC0 1.0; add-on code GPL-3.0 (not used; it also needs Blender 4.4+) |
+| own code (`blender/fxlib.py`) | `"fx": {"afterimage": {"every": 2, "count": 7, "color": "#22e6ff", "opacity": 0.6}}` | speed afterimages: the deformed mesh is snapshotted every N frames; each ghost glows on its silhouette and fades out | repo |
+| own code | `"fx": {"lightning": {"strikes": [0.7, 2.35, 4.1], "arcs": true}}` | branching bolts (midpoint displacement), flicker on/off/on, flash light + sky flash, debris and sparks at the strike point; small electric arcs crawl between the hero's joints every frame | repo |
+| own code | `"fx": {"sparks": {"count": 12, "color": "#ffb347"}}` | footfall sparks: foot contacts are found from the rig, then emissive sparks are thrown ballistically (motion blur turns them into streaks) | repo |
+| [PyMeshFix](https://github.com/pyvista/pymeshfix) + [PyMeshLab](https://github.com/cnr-isti-vclab/PyMeshLab) | `"physics": [{"type": "shatter", "pieces": 56, "impact": [0, 1.3]}]` | `blender/fracture.py` cuts the pane into Voronoi cells (small near the impact, big at the rim), PyMeshFix closes/repairs every piece and PyMeshLab merges close vertices, drops duplicate/null faces and re-orients normals, so shards are clean solids | GPL-3.0 / GPL-3.0 (pip at run time) |
+| own code | `"slowmo": [{"from": 2.1, "to": 3.4, "rate": 0.28}]` | speed ramp: a story clock drives the character, shards, sparks and ghosts, so slow motion is exact | repo |
+| [MakeHuman](https://github.com/makehumancommunity/makehuman) bundled assets | `"character": {"body": "male", "build": "athletic", "style": "neon", "action": "run"}` | base mesh + macro targets + default skeleton/weights (CC0) become a rigged body; `blender/character.py` builds the rig and animates `idle`, `walk`, `point`, `run` procedurally. Styles: `neon` (dark armoured suit, carved panel seams, glowing energy lines, visor, fresnel rim), `toon` (toon shading + ink outline), `silhouette` (black body with a glowing rim) | assets CC0 1.0; MakeHuman/MPFB code AGPL-3.0 (not used) |
+| [blender-procedural-animation-skill](https://github.com/remi-kailli/blender-procedural-animation-skill) | ideas only | animation principles used in the run cycle (anticipation, overlapping spine/head motion) and the self-review checks after render (black-frame check, contact sheet) | MIT |
+| [Open Image Denoise](https://github.com/RenderKit/oidn) | automatic | Blender's own OIDN when the build has it (official builds do); `blender/denoise.py` runs the `oidnDenoise` CLI with albedo + normal passes otherwise, and ffmpeg `hqdn3d` is the last fallback | Apache-2.0 |
+
+Stage `"stage": "storm-road"` (default whenever a brief has `character` or `fx`): wet asphalt with mirror puddles, rows of light
+pylons, distant towers, stormy sky, warm key + cool rims that follow the hero, low-angle tracking camera with depth of field,
+mist-pass haze, fog glow, light streaks and lens dispersion in the compositor, AgX view transform. Other briefs use the classic
+physics stage (Bullet rigid bodies), now slower (`"physics_speed": 0.55`), with Voronoi shards, real glass and neon tubes behind it.
+
+Quality presets: `"blender": {"quality": "draft" | "standard" | "hero"}` = 24 / 64 / 128 samples at 0.35 / 0.5 / 0.6 scale
+(then a lanczos upscale), or set `samples`, `scale`, `motion_blur`, `fps` yourself.
+
+Skipped on purpose: Blender MCP (interactive desktop session), GameRig and Expy Kit (rig conversion tools for game rigs we do not
+use), Motion Trail (viewport display only, renders nothing), [geonodes](https://github.com/al1brn/geonodes) (no licence file in the
+repo, so all rights reserved by default, and it targets Blender 5.x; afterimages and lightning are written directly against `bpy`).
 
 ### FX brief (JSON)
 
@@ -380,6 +418,9 @@ Manim (MIT), Motion Canvas / Revideo (MIT), three.js (MIT), GSAP ([standard lice
 HyperFrames (Apache-2.0), Kokoro (Apache-2.0), WhisperX (BSD-2), faster-whisper (MIT), openai/whisper (MIT), auto-editor (Unlicense), Spleeter (MIT),
 edge-tts (LGPL-3.0, used as a package), FFmpeg (LGPL/GPL).
 Motion FX: Rapier `@dimforge/rapier3d-compat` 0.21.0 (Apache-2.0), three.quarks 0.16.0 (MIT), postprocessing 6.39.6 (Zlib), Tone.js 15.1.22 (MIT),
-puppeteer-core 24.22.0 (Apache-2.0), Blender (GPL-2.0-or-later, run as a separate program). LYGIA (Prosperity/Patron) is not used. OpenMontage is AGPL-3.0: only ideas are referenced, no code.
+puppeteer-core 24.22.0 (Apache-2.0), Blender (GPL-2.0-or-later, run as a separate program).
+Blender engine v2, all fetched at run time, none vendored: Camera Shakify shake data (CC0 1.0; code GPL-3.0 not used), MakeHuman bundled assets
+(CC0 1.0; code AGPL-3.0 not used), PyMeshFix (GPL-3.0), PyMeshLab (GPL-3.0), SciPy (BSD-3), Open Image Denoise (Apache-2.0);
+ideas from blender-procedural-animation-skill (MIT). LYGIA (Prosperity/Patron) is not used. OpenMontage is AGPL-3.0: only ideas are referenced, no code.
 Skill notes in `skills/` are our own summaries with links to their sources. Wikimedia Commons media keep their own licences.
 Banner, dividers and pipeline art are hand-written SVG in this folder.

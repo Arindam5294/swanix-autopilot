@@ -1,0 +1,85 @@
+{
+  "engine": "blender",
+  "stage": "storm-road",
+  "aspect": "9:16",
+  "duration": 5,
+  "seed": 7,
+  "blender": {
+    "quality": "hero",
+    "fps": 24,
+    "motion_blur": 0.6,
+    "max_seconds": 6
+  },
+  "character": {
+    "body": "male",
+    "build": "athletic",
+    "style": "neon",
+    "action": "run",
+    "speed": 5.5,
+    "color": "#22e6ff",
+    "accent": "#ff7a1a",
+    "start": [
+      0,
+      6
+    ]
+  },
+  "shake": {
+    "style": "run",
+    "amount": 0.7
+  },
+  "slowmo": [
+    {
+      "from": 2.1,
+      "to": 3.4,
+      "rate": 0.28,
+      "ramp": 0.3
+    }
+  ],
+  "fx": {
+    "afterimage": {
+      "every": 2,
+      "count": 7,
+      "color": "#22e6ff",
+      "tail": "#3046ff",
+      "strength": 3.0
+    },
+    "lightning": {
+      "strikes": [
+        0.7,
+        2.35,
+        4.1
+      ],
+      "arcs": true,
+      "arcs_per_frame": 2,
+      "color": "#d4ecff"
+    },
+    "sparks": {
+      "count": 12,
+      "color": "#ffb347"
+    }
+  },
+  "physics": [
+    {
+      "type": "shatter",
+      "at": 2.35,
+      "size": [
+        3.2,
+        3.0,
+        0.035
+      ],
+      "pieces": 56,
+      "impact": [
+        0,
+        1.3
+      ]
+    }
+  ],
+  "post": {
+    "haze": 0.55,
+    "haze_color": "#14324a",
+    "glow": 0.8,
+    "dispersion": 0.012
+  },
+  "sfx": false,
+  "music": "none"
+}

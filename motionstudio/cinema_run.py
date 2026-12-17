@@ -43,11 +43,20 @@ def main(argv=None):
     ap.add_argument("--frames", default="", help="render only a frame range, e.g. 0-90 (testing)")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--plan_only", action="store_true", help="write film.json / shotlist.md and stop (no render)")
+    ap.add_argument("--stage", default="all", choices=["all", "plan", "segment", "finish"],
+                    help="split render for CI: plan (voice, music, shots + segments.json) -> segment (one frame range, "
+                         "parallel jobs) -> finish (concat + upscale + mux). all = everything in one process")
+    ap.add_argument("--segments", type=int, default=4, help="number of render segments written by --stage plan")
+    ap.add_argument("--seg", type=int, default=0, help="segment index for --stage segment")
     ap.add_argument("--out", default=str(MS / "out" / "cinema"))
     a = ap.parse_args(argv)
 
     t0 = time.time()
     out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    if a.stage == "segment":
+        return render_segment(a, out)
+    if a.stage == "finish":
+        return finish_film(a, out, t0)
     for f in out.glob("*"):
         f.unlink() if f.is_file() else shutil.rmtree(f)
     work = pathlib.Path(os.environ.get("MS_WORK", "/tmp/motionstudio")) / "cinema"
@@ -139,20 +148,84 @@ def main(argv=None):
     if a.plan_only:
         log("plan only: " + str(out / "film.json"))
         return out / "film.json"
+    state = {"voice_track": voice_track, "used": sorted(used), "mpath": mpath and str(mpath), "moff": moff, "total": total,
+             "credits": credits, "W": W, "H": H, "scale": q["scale"], "interp": a.interp, "seed": a.seed, "sfx": script.get("sfx"),
+             "brief": a.brief, "style": a.style, "aspect": a.aspect, "design": d["name"], "look": d["look"], "work": str(work),
+             "report_tools": REPORT.get("tools", {})}
+    if a.stage == "plan":
+        save_json(out / "state.json", state)
+        segs = segments(film, a.segments)
+        save_json(out / "segments.json", segs)
+        log(f"plan: {len(film['shots'])} shots, {len(segs)} segments -> {out / 'segments.json'}")
+        return out / "film.json"
 
     # 7. render
     raw = work / "picture.mp4"
     finish.render(film, MS / "web", raw, work, log=log)
     tool("three.js + Remotion (cinema)", "used", f"{len(film['shots'])} shots, style {a.style}")
+    return post_render(a, out, film, state, raw, t0)
+
+
+def segments(film, n):
+    """Split the film into <= n frame ranges, cutting on shot boundaries so no shot straddles two jobs."""
+    fps = film["fps"]
+    total = max(1, round(max(s["start"] + s["dur"] for s in film["shots"]) * fps))
+    cuts = sorted({round(s["start"] * fps) for s in film["shots"]} - {0})
+    n = max(1, min(n, len(cuts) + 1))
+    chosen = []
+    for k in range(1, n):
+        want = total * k / n
+        c = min((c for c in cuts if c not in chosen and (not chosen or c > chosen[-1])), key=lambda c: abs(c - want), default=None)
+        if c is not None:
+            chosen.append(c)
+    edges = [0] + chosen + [total]
+    return [{"seg": i, "frames": f"{a}-{b - 1}"} for i, (a, b) in enumerate(zip(edges, edges[1:])) if b > a]
+
+
+def render_segment(a, out):
+    film = json.loads((out / "film.json").read_text())
+    seg = next(s for s in json.loads((out / "segments.json").read_text()) if s["seg"] == a.seg)
+    film["frames"] = seg["frames"]
+    work = pathlib.Path(os.environ.get("MS_WORK", "/tmp/motionstudio")) / f"cinema_seg{a.seg}"
+    work.mkdir(parents=True, exist_ok=True)
+    dst = out / f"seg_{a.seg:02d}.mp4"
+    finish.render(film, MS / "web", dst, work, log=log)
+    log(f"segment {a.seg}: frames {seg['frames']} -> {dst}")
+    return dst
+
+
+def finish_film(a, out, t0):
+    film = json.loads((out / "film.json").read_text())
+    state = json.loads((out / "state.json").read_text())
+    REPORT.setdefault("tools", {}).update(state.get("report_tools", {}))
+    work = pathlib.Path(state["work"]); work.mkdir(parents=True, exist_ok=True)
+    segs = sorted(out.glob("seg_*.mp4"))
+    want = len(json.loads((out / "segments.json").read_text()))
+    if len(segs) != want:
+        raise RuntimeError(f"finish: {len(segs)} of {want} segments present")
+    lst = work / "segments.txt"; lst.write_text("".join(f"file '{p}'\n" for p in segs))
+    raw = work / "picture.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(raw)], check=True)
+    tool("three.js + Remotion (cinema)", "used", f"{len(film['shots'])} shots in {len(segs)} parallel segments, style {state['style']}")
+    for p in segs:
+        p.unlink()
+    return post_render(a, out, film, state, raw, t0)
+
+
+def post_render(a, out, film, state, raw, t0):
+    work = pathlib.Path(state["work"]); W, H = state["W"], state["H"]
+    voice_track, used, credits, total = state["voice_track"], set(state["used"]), list(state["credits"]), state["total"]
+    mpath, moff = state["mpath"], state["moff"]
+    q = {"scale": state["scale"]}
     if q["scale"] != 1:
         up = gpu_hooks.realesrgan_upscale(str(raw), str(work / "picture_up.mp4"), W, H) or finish.upscale_cpu(str(raw), str(work / "picture_up.mp4"), W, H)
         tool("upscale", "used", "real-esrgan" if "real-esrgan" in REPORT["tools"] and REPORT["tools"]["real-esrgan"]["status"] == "used" else "lanczos (CPU)")
         raw = pathlib.Path(up)
-    if a.interp == "rife":
+    if state["interp"] == "rife":
         r = gpu_hooks.rife_interpolate(str(raw), str(work / "picture_60.mp4"))
         if r:
             raw = pathlib.Path(r)
-    elif a.interp == "cpu":
+    elif state["interp"] == "cpu":
         raw = pathlib.Path(finish.interpolate_cpu(str(raw), str(work / "picture_60.mp4")))
         tool("frame interpolation", "used", "ffmpeg minterpolate (CPU)")
 
@@ -160,16 +233,16 @@ def main(argv=None):
     mus = finish.music_edit(mpath, moff, total, film["shots"], work / "music_edit.wav") if mpath else None
     final = out / "motion-cinema.mp4"
     finish.mux(str(raw), voice_track, mus, str(final))
-    if script.get("sfx"):
-        add_sfx(film, script["sfx"], final, total, work, a.seed)
+    if state.get("sfx"):
+        add_sfx(film, state["sfx"], final, total, work, state["seed"])
     credits += [f"Voice: {', '.join(sorted(used))} (opt-in TTS)" if used and "user audio" not in used else ("Voice: user recording" if used else "Voice: none")]
     credits += ["Code borrowed/adapted (see motionstudio/README.md#credits): Lemo-Opuscar DoF (MIT), Cinetic rhythm analysis (MIT), Humanoit pose/voice-bake ideas (MIT), anidoodle doodle idea (Apache-2.0), papercraft rules (MIT), EffectCraft effect families (MIT/Apache-2.0), OpenDesign workflow (Apache-2.0)."]
     (out / "credits.txt").write_text("\n\n".join(credits) + "\n")
     for k, (url, lic, what) in gpu_hooks.CINEMA_HOOKS.items():
         if k not in REPORT["tools"]:
             tool(k, "gated", f"{what} ({lic}) - GPU / licensed assets; see README")
-    REPORT.update({"brief": a.brief, "style": a.style, "aspect": a.aspect, "seconds": round(duration(str(final)), 2),
-                   "size_mb": round(final.stat().st_size / 1e6, 2), "elapsed_s": round(time.time() - t0, 1), "design": d["name"], "look": d["look"]})
+    REPORT.update({"brief": state["brief"], "style": state["style"], "aspect": state["aspect"], "seconds": round(duration(str(final)), 2),
+                   "size_mb": round(final.stat().st_size / 1e6, 2), "elapsed_s": round(time.time() - t0, 1), "design": state["design"], "look": state["look"]})
     save_json(out / "report.json", REPORT)
     log(f"done: {final} ({REPORT['size_mb']} MB, {REPORT['seconds']} s) in {REPORT['elapsed_s']} s")
     summary(film, credits)

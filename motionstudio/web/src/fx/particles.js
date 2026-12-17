@@ -47,14 +47,15 @@ const PRESET = {
       renderMode: RenderMode.StretchedBillBoard, rendererEmitterSettings: { speedFactor: 0.06, lengthFactor: 0 }, renderOrder: 4 },
     b: [new ApplyForce(new QV3(0, -1, 0), new ConstantValue(9.8)), new ColorOverLife(new Gradient([[new QV3(1, 1, 1), 0], [new QV3(1, 0.6, 0.2), 1]], [[1, 0], [0, 1]]))],
   }),
+  // v2 smoke: denser, bigger, lighter and warm-lit from below so it reads against dark backgrounds
   smoke: (s) => ({
-    p: { duration: 1, looping: true, startLife: new IntervalValue(2.0, 3.4), startSpeed: new IntervalValue(0.5, 1.1),
-      startSize: new IntervalValue(0.9 * s.size, 1.6 * s.size), startColor: new ConstantColor(new QV4(1, 1, 1, 1)), worldSpace: true,
-      maxParticle: 300, emissionOverTime: new ConstantValue(22 * s.rate), shape: new ConeEmitter({ radius: 0.5 * s.size, angle: 0.35 }),
+    p: { duration: 1, looping: true, startLife: new IntervalValue(2.4, 4.0), startSpeed: new IntervalValue(0.6, 1.3),
+      startSize: new IntervalValue(1.3 * s.size, 2.4 * s.size), startColor: new ConstantColor(new QV4(1, 1, 1, 1)), worldSpace: true,
+      maxParticle: 500, emissionOverTime: new ConstantValue(30 * s.rate), shape: new ConeEmitter({ radius: 0.6 * s.size, angle: 0.4 }),
       material: mat(false), renderMode: RenderMode.BillBoard, renderOrder: 2 },
-    b: [new ColorOverLife(new Gradient([[hex(s.colors?.[0] || "#8a8f98"), 0], [hex(s.colors?.[1] || "#3c4048"), 1]], [[0, 0], [0.45, 0.15], [0, 1]])),
-      new SizeOverLife(new PiecewiseBezier([[new Bezier(0.5, 1.2, 1.8, 2.4), 0]])), new ApplyForce(new QV3(0, 1, 0), new ConstantValue(0.35)),
-      new TurbulenceField(new QV3(3, 3, 3), 2, new QV3(0.6, 0.2, 0.6), new QV3(0.3, 0.3, 0.3))],
+    b: [new ColorOverLife(new Gradient([[hex(s.colors?.[0] || "#ffb27a"), 0], [hex(s.colors?.[1] || "#c9d0db"), 0.3], [hex(s.colors?.[2] || "#6b7280"), 1]], [[0, 0], [0.5, 0.12], [0.32, 0.6], [0, 1]])),
+      new SizeOverLife(new PiecewiseBezier([[new Bezier(0.5, 1.3, 2.0, 2.8), 0]])), new ApplyForce(new QV3(0, 1, 0), new ConstantValue(0.45)),
+      new TurbulenceField(new QV3(3, 3, 3), 2, new QV3(0.7, 0.25, 0.7), new QV3(0.3, 0.3, 0.3))],
   }),
   magic: (s) => ({
     p: { duration: 1, looping: true, startLife: new IntervalValue(0.6, 1.4), startSpeed: new IntervalValue(0.05, 0.5),

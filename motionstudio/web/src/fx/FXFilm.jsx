@@ -46,7 +46,20 @@ function Scene({ fx, baked }) {
     key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; root.add(key);
     const rim = new THREE.PointLight(fx.rimColor || "#ff4fd8", 30, 30); rim.position.set(-5, 4, -4); root.add(rim);
     if (fx.floor !== false) {
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: fx.floorColor || "#15161c", roughness: 0.55, metalness: 0.2 }));
+      // v2 floor: glossy stage with a glowing grid that fades out radially into the background (no big dark slab)
+      const n = 512, g = new Uint8Array(n * n * 4), a = new Uint8Array(n * n * 4);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const gx = Math.min(x % 32, 32 - (x % 32)), gy = Math.min(y % 32, 32 - (y % 32));
+        const line = Math.max(0, 1 - Math.min(gx, gy) / 1.4);
+        const r = Math.hypot(x - n / 2, y - n / 2) / (n / 2), fade = Math.max(0, 1 - r) ** 1.4;
+        const v = Math.round(255 * line * fade); g.set([v, v, v, 255], (y * n + x) * 4);
+        const al = Math.round(255 * Math.min(1, fade * 1.6)); a.set([al, al, al, 255], (y * n + x) * 4);
+      }
+      const gridTex = new THREE.DataTexture(g, n, n); gridTex.needsUpdate = true;
+      const alphaTex = new THREE.DataTexture(a, n, n); alphaTex.needsUpdate = true;
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(fx.floorSize || 26, fx.floorSize || 26), new THREE.MeshStandardMaterial({
+        color: fx.floorColor || "#2a2f3d", roughness: 0.22, metalness: 0.55, emissive: fx.gridColor || "#3aa8ff", emissiveMap: gridTex,
+        emissiveIntensity: fx.gridIntensity ?? 1.4, alphaMap: alphaTex, transparent: true }));
       floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
     }
     const layer = buildFxLayer(fx, baked, fps);

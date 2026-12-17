@@ -6,7 +6,9 @@ CPU only, free, no paid APIs, no AI imagery, no generated music.
   python motionstudio/fx_run.py --brief '{"engine":"blender","duration":3,"physics":[{"type":"shatter","at":0.8}]}'
 
 Engines: "fx" (default; Remotion + three.js: Rapier physics, three.quarks particles, shader backgrounds,
-pmndrs postprocessing) and "blender" (opt-in, slow: Blender headless + Cycles CPU + Bullet rigid bodies).
+pmndrs postprocessing) and "blender" (opt-in, slow: Blender headless + Cycles CPU). The Blender engine adds
+camera shake (Camera Shakify CC0 data), afterimage trails, lightning, footfall sparks, Voronoi shatter
+(PyMeshFix + PyMeshLab), slow motion and a MakeHuman CC0 character (see examples/blender_hero.json).
 SFX (Tone.js offline: whoosh, hit, click, impact, riser, shatter) are added only when the brief says
 "sfx": true (all cues), "sfx": "impacts" (physics hits only) or gives an explicit list.
 Outputs in motionstudio/out/fx/: motion-fx.mp4, fx.json, sfx.json, credits.txt, report.json.
@@ -43,7 +45,7 @@ def validate(fx):
     bg = fx.get("background")
     if isinstance(bg, str):
         fx["background"] = bg = {"shader": bg}
-    if bg and bg.get("shader") not in SHADERS:
+    if bg and fx.get("engine") != "blender" and bg.get("shader") not in SHADERS:
         log(f"warning: unknown shader {bg.get('shader')!r}; using aurora. Allowed: {', '.join(SHADERS)}")
         bg["shader"] = "aurora"
     # camera shake on every physics hit unless the brief sets its own
@@ -98,22 +100,98 @@ def render_fx(fx, out, work):
     return out
 
 
-def render_blender(fx, out, work):
-    exe = shutil.which("blender")
+QUALITY = {  # Blender presets; a brief's own "blender" keys win
+    "draft": {"samples": 24, "scale": 0.35, "motion_blur": 0.5},
+    "standard": {"samples": 64, "scale": 0.5, "motion_blur": 0.6},
+    "hero": {"samples": 128, "scale": 0.6, "motion_blur": 0.6},
+}
+
+
+def blender_assets(fx, work):
+    """Run-time third-party data: Camera Shakify shake captures (CC0), MakeHuman CC0 assets, Voronoi shards
+    cleaned with PyMeshFix + PyMeshLab. Nothing GPL/AGPL is stored in this repo."""
+    sys.path.insert(0, str(MS / "blender"))
+    import setup_tools
+    flags = (["--character"] if fx.get("character") else []) + (["--fracture"] if any(p.get("type") == "shatter" for p in fx["physics"]) else [])
+    a = setup_tools.main(flags)
+    assets = {k: a[k] for k in ("shakify", "makehuman") if a.get(k)}
+    for name, lic in a.get("licences", {}).items():
+        tool(name, "used", lic)
+    for ps in fx["physics"]:
+        if ps.get("type") != "shatter":
+            continue
+        d = work / "fracture"
+        size = ps.get("size", [3.2, 3.0, 0.035])
+        p = subprocess.run([sys.executable, str(MS / "blender" / "fracture.py"),
+                            json.dumps({"size": size, "pieces": ps.get("pieces_n", ps.get("pieces", 48) if isinstance(ps.get("pieces"), int) else 48),
+                                        "impact": ps.get("impact", [0, size[1] * 0.45]), "seed": fx.get("seed", 7)}), str(d)],
+                           capture_output=True, text=True)
+        line = [l for l in p.stdout.splitlines() if l.startswith("FRACTURE")]
+        if p.returncode or not line:
+            tool("voronoi fracture", "failed", (p.stdout + p.stderr)[-200:] + " -> box pieces")
+        else:
+            assets["fracture"] = str(d); tool("voronoi fracture + pymeshfix + pymeshlab", "used", line[0])
+        break
+    return assets
+
+
+def blender_frames(fx, work, frames_dir, rng=""):
+    """Render PNG frames (optionally one chunk "a-b") with Blender. Returns the frames directory."""
+    exe = os.environ.get("MS_BLENDER") or shutil.which("blender")
     if not exe:
         raise RuntimeError("blender not found (the workflow installs it only when engine=blender)")
-    frames = work / "blender_frames"; shutil.rmtree(frames, ignore_errors=True); frames.mkdir(parents=True)
+    bl = fx.setdefault("blender", {})
+    for k, v in QUALITY.get(bl.get("quality", "standard"), QUALITY["standard"]).items():
+        bl.setdefault(k, v)
+    if rng:
+        bl["range"] = rng
+    fx["_assets"] = blender_assets(fx, work)
+    frames_dir = pathlib.Path(frames_dir); frames_dir.mkdir(parents=True, exist_ok=True)
     spec = work / "blender_spec.json"; spec.write_text(json.dumps(fx))
-    cmd = [exe, "-b", "--factory-startup", "-noaudio", "-P", str(MS / "blender" / "scene.py"), "--", str(spec), str(frames)]
+    cmd = [exe, "-b", "--factory-startup", "-noaudio", "-P", str(MS / "blender" / "scene.py"), "--", str(spec), str(frames_dir)]
     log("$ " + " ".join(cmd))
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=3 * 3600)
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=5 * 3600)
     if p.returncode or "BLENDER_DONE" not in p.stdout:
         raise RuntimeError("blender render failed: " + (p.stdout + p.stderr)[-2500:])
-    fps = fx.get("blender", {}).get("fps", 24)
+    rep = [l for l in p.stdout.splitlines() if l.startswith("BLENDER_REPORT")]
+    if rep:
+        for k, v in json.loads(rep[0].split(" ", 1)[1]).items():
+            tool("blender " + k, "used", str(v))
+    return frames_dir
+
+
+def blender_encode(fx, frames, out):
+    """Denoise (if Blender had no OIDN), upscale, light grade, encode; then a black-frame check."""
+    frames = pathlib.Path(frames); bl = fx.get("blender", {})
+    vf_dn = ""
+    if (frames / "aux").exists():
+        d = subprocess.run([sys.executable, str(MS / "blender" / "denoise.py"), str(frames)], capture_output=True, text=True)
+        ok = "DENOISE" in d.stdout and " 0 frames" not in d.stdout and "skipped" not in d.stdout
+        tool("oidn (external)", "used" if ok else "unavailable", d.stdout.strip()[-120:])
+        if not ok:
+            vf_dn = "hqdn3d=3:2.5:6:5,"
+            tool("ffmpeg denoise", "used", "hqdn3d (Blender build without OpenImageDenoise)")
+    fps = bl.get("fps", 24)
     W, H = fx["size"]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(frames / "f_%04d.png"),
-                    "-vf", f"scale={W}:{H}:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "17", "-r", str(fps), str(out)], check=True)
+    grade = fx.get("grade", "eq=contrast=1.05:saturation=1.1,vignette=angle=0.5")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-start_number", "1", "-i", str(frames / "f_%04d.png"),
+                    "-vf", f"{vf_dn}scale={W}:{H}:flags=lanczos,{grade},format=yuv420p", "-c:v", "libx264", "-crf", "16",
+                    "-preset", "slow", "-r", str(fps), str(out)], check=True)
+    bd = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(out), "-vf", "blackdetect=d=0.04:pix_th=0.06", "-an", "-f", "null", "-"],
+                        capture_output=True, text=True).stderr
+    tool("black-frame check", "failed" if "black_start" in bd else "used", "black frames found" if "black_start" in bd else "no black frames")
     return out
+
+
+def render_blender(fx, out, work):
+    frames = blender_frames(fx, work, work / "blender_frames")
+    return blender_encode(fx, frames, out)
+
+
+def blender_chunks(fx, size=12):
+    bl = fx.get("blender", {}); fps = int(bl.get("fps", 24))
+    total = max(1, int(round(min(fx.get("duration", 3), bl.get("max_seconds", 6)) * fps)))
+    return [f"{a}-{min(total, a + size - 1)}" for a in range(1, total + 1, size)]
 
 
 def render_sfx(events, seconds, path, seed):
@@ -147,7 +225,19 @@ def main(argv=None):
     ap.add_argument("--brief", default=str(MS / "examples" / "fx_demo.json"), help="FX JSON (string or path)")
     ap.add_argument("--engine", default="", help="override the brief: fx | blender")
     ap.add_argument("--out", default=str(MS / "out" / "fx"))
+    ap.add_argument("--stage", default="all", choices=["all", "chunks", "frames", "encode"],
+                    help="blender in CI: chunks (print frame ranges) -> frames --range a-b (parallel jobs) -> encode")
+    ap.add_argument("--range", default="", help="frames a-b for --stage frames")
+    ap.add_argument("--frames_dir", default="", help="PNG frames directory for --stage frames/encode")
     a = ap.parse_args(argv)
+    if a.stage == "chunks":
+        fx = validate(load_brief(a.brief)); print(json.dumps(blender_chunks(fx))); return None
+    if a.stage == "frames":
+        fx = validate(load_brief(a.brief))
+        work = pathlib.Path(os.environ.get("MS_WORK", "/tmp/motionstudio")) / "fx"; work.mkdir(parents=True, exist_ok=True)
+        blender_frames(fx, work, a.frames_dir or str(MS / "out" / "frames"), a.range)
+        save_json(pathlib.Path(a.frames_dir or str(MS / "out" / "frames")) / f"report_{a.range}.json", REPORT)
+        return None
     t0 = time.time()
     fx = validate(load_brief(a.brief))
     engine = a.engine or fx.get("engine", "fx")
@@ -158,9 +248,17 @@ def main(argv=None):
     credits = ["Made with Motion Studio FX (swanix-autopilot/motionstudio). All imagery is generated in code; no AI imagery."]
 
     raw = work / "picture.mp4"
-    if engine == "blender":
+    if engine == "blender" and a.stage == "encode":
+        fx.setdefault("blender", {})
+        for k, v in QUALITY.get(fx["blender"].get("quality", "standard"), QUALITY["standard"]).items():
+            fx["blender"].setdefault(k, v)
+        for rp in sorted(pathlib.Path(a.frames_dir).glob("report_*.json")):
+            REPORT.setdefault("tools", {}).update(json.loads(rp.read_text()).get("tools", {}))
+        blender_encode(fx, a.frames_dir, raw)
+        tool("blender (Cycles CPU)", "used", f"{fx['blender'].get('samples')} spp at {fx['blender'].get('scale')}x, parallel chunks")
+    elif engine == "blender":
         render_blender(fx, raw, work)
-        tool("blender (Cycles CPU)", "used", f"{fx.get('blender', {}).get('samples', 24)} spp, Bullet rigid bodies")
+        tool("blender (Cycles CPU)", "used", f"{fx['blender'].get('samples')} spp at {fx['blender'].get('scale')}x, motion blur {fx['blender'].get('motion_blur')}")
     else:
         render_fx(fx, raw, work)
         tool("rapier physics", "used" if fx["physics"] else "unused", ", ".join(p["type"] for p in fx["physics"]))
