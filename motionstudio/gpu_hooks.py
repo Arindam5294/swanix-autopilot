@@ -99,3 +99,56 @@ def report_all():
             tool(name, "documented", f"{what} - not runnable on CI; see skills/gpu-hooks.md")
         elif not gpu:
             tool(name, "skipped", f"{what} - GPU runner only")
+
+
+# ---------------------------------------------------------------- Motion Cinema finishing hooks (GPU only)
+# Kept out of HOOKS so Motion Studio's job summary is unchanged; motionstudio/cinema_run.py reports them.
+CINEMA_HOOKS = {
+    "rife": ("https://github.com/hzwer/ECCV2022-RIFE", "MIT", "frame interpolation 30 -> 60 fps"),
+    "real-esrgan": ("https://github.com/xinntao/Real-ESRGAN", "BSD-3-Clause", "upscale a reduced-resolution render (realesr-animevideov3)"),
+    "humanoit-companion": ("https://github.com/azakhary/humanoit", "MIT code; licensed MetaHuman data", "MetaHuman Speech2Face voice-to-face, NeDO cloth, SAFE-Hair strands"),
+}
+
+
+def rife_interpolate(src, out, fps=60):
+    """RIFE (hzwer/ECCV2022-RIFE, MIT) on CUDA. Needs RIFE_DIR = a checkout with its train_log/ weights
+    (Practical-RIFE releases). Returns out or None (caller keeps the 30 fps master)."""
+    rdir = os.environ.get("RIFE_DIR")
+    if not gpu_available():
+        return _skip("rife", "GPU runner only (runner=self-hosted-gpu); CPU fallback is ffmpeg minterpolate, opt-in")
+    if not rdir or not os.path.exists(os.path.join(rdir, "inference_video.py")):
+        return _skip("rife", "set RIFE_DIR to an ECCV2022-RIFE checkout with train_log weights")
+    try:
+        subprocess.run(["python", "inference_video.py", "--exp=1", f"--video={src}", f"--output={out}", f"--fps={fps}"], cwd=rdir, check=True, timeout=3600)
+        tool("rife", "used", f"{fps} fps")
+        return out
+    except Exception as e:
+        return _skip("rife", f"failed: {e}")
+
+
+def realesrgan_upscale(src, out, w, h):
+    """Real-ESRGAN (xinntao/Real-ESRGAN, BSD-3-Clause) realesr-animevideov3 on CUDA via its Python package."""
+    if not gpu_available():
+        return _skip("real-esrgan", "GPU runner only; CPU fallback is a lanczos upscale")
+    try:
+        import cv2, numpy as np, torch  # noqa: F401
+        from realesrgan import RealESRGANer
+        from realesrgan.archs.srvgg_arch import SRVGGNetCompact
+        model = SRVGGNetCompact(num_in_ch=3, num_out_ch=3, num_feat=64, num_conv=16, upscale=4, act_type="prelu")
+        up = RealESRGANer(scale=4, model_path="https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth",
+                          model=model, half=True, device="cuda")
+        cap = cv2.VideoCapture(src)
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30
+        enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
+                                "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+        while True:
+            ok, fr = cap.read()
+            if not ok:
+                break
+            o, _ = up.enhance(fr, outscale=max(w / fr.shape[1], h / fr.shape[0]))
+            enc.stdin.write(cv2.resize(o, (w, h), interpolation=cv2.INTER_AREA).tobytes())
+        enc.stdin.close(); enc.wait()
+        tool("real-esrgan", "used", f"-> {w}x{h}")
+        return out
+    except Exception as e:
+        return _skip("real-esrgan", f"failed: {e}")

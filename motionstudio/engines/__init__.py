@@ -2,7 +2,8 @@
 import importlib
 
 MODULES = {"remotion": "remotion", "threejs": "threejs", "manim": "manim_engine", "motion-canvas": "motioncanvas",
-           "hyperframes": "hyperframes", "montage": "montage", "veo": "veo"}
+           "hyperframes": "hyperframes", "montage": "montage", "veo": "veo",
+           "cinema": "cinema", "character": "cinema"}
 
 
 def get(name):

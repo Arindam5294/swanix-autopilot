@@ -16,3 +16,11 @@ Choose `runner: self-hosted-gpu` in the Run workflow form once a self-hosted run
 | Scenario skills | documented | Scenario MCP assets (images/video/3D), paid | `SCENARIO_API_KEY`, agent session |
 | Craft Flow | documented | Google Antigravity desktop studio using Flow credits | interactive only |
 | Antigravity video skill | documented | Antigravity agent skill for faceless shorts | interactive only |
+
+## Motion Cinema finishing hooks (`gpu_hooks.CINEMA_HOOKS`)
+| Hook | Upstream | Runs when | CPU behaviour |
+|---|---|---|---|
+| `rife_interpolate` | [hzwer/ECCV2022-RIFE](https://github.com/hzwer/ECCV2022-RIFE) (MIT) | `quality=gpu` on a `self-hosted, gpu` runner and `RIFE_DIR` points at a checkout with `train_log/` weights | skipped; `--interp cpu` = ffmpeg `minterpolate` (opt-in, slow) |
+| `realesrgan_upscale` | [xinntao/Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) | a reduced-resolution render on a GPU runner (`realesr-animevideov3`) | lanczos + light unsharp |
+| `humanoit-companion` | [azakhary/humanoit](https://github.com/azakhary/humanoit) (MIT code) | never on CI: MetaHuman Speech2Face (licensed private models), NeDO cloth (Metal/CUDA), AnyHair / SAFE-Hair | our amplitude+spectral lip-sync bake and procedural rigs |
+| `chatterbox_tts` | resemble-ai/chatterbox | `tts=chatterbox` on a GPU runner (opt-in) | edge-tts |

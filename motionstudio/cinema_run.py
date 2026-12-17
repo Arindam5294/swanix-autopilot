@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Motion Cinema: brief or JSON script -> animated character film (MP4), CPU only, zero paid APIs.
+
+  python motionstudio/cinema_run.py --brief "In this town, everybody is partying except me. Kyunki mera GATE hai bhai" \
+      --style blocky --aspect 9:16 --duration 14 --voiceover true --tts edge-tts --music auto
+
+Pipeline: design system (palette/look/grammar) -> script lines -> voice (your file/URL, or opt-in free TTS)
+-> music (licensed recording, beat grid) -> director (shot list on the beat) -> lip-sync bake -> Remotion +
+three.js render (motion blur, DoF, bloom, flare, light leak, film look) -> music edit + ducking -> MP4.
+Outputs in motionstudio/out/cinema/: motion-cinema.mp4, film.json, shotlist.md, design.json, credits.txt, report.json.
+"""
+import argparse, json, os, pathlib, shutil, sys, time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from util import MS, log, tool, REPORT, save_json, duration, gpu_available  # noqa: E402
+from cinema import director, design as designlib, voice as vo, music as musiclib, finish  # noqa: E402
+import gpu_hooks  # noqa: E402
+
+SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080)}
+# standard: camera motion blur (screen-space reprojection) + 2x MSAA; high: + per-shot shutter samples for
+# object motion blur and 4x MSAA (about 3x slower); draft: half resolution, lanczos upscale.
+QUALITY = {"draft": {"scale": 0.5, "msaa": 0, "objectBlur": False}, "standard": {"scale": 1.0, "msaa": 2, "objectBlur": False},
+           "high": {"scale": 1.0, "msaa": 4, "objectBlur": True}}
+
+
+def b(v):
+    return str(v).lower() in ("1", "true", "yes", "on")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--brief", default="In this town, everybody is partying... except me. Kyunki mera GATE hai bhai.")
+    ap.add_argument("--style", default="blocky", choices=["blocky", "cartoon", "papercraft"])
+    ap.add_argument("--aspect", default="9:16", choices=list(SIZES))
+    ap.add_argument("--duration", type=float, default=0, help="target seconds (0 = follow the script/voice)")
+    ap.add_argument("--voiceover", default="true")
+    ap.add_argument("--voice_url", default="", help="your own voice recording (URL or path); used instead of TTS")
+    ap.add_argument("--tts", default="edge-tts", choices=["edge-tts", "kokoro", "chatterbox", "none"], help="opt-in free TTS when no voice file is given")
+    ap.add_argument("--music", default="auto", help="none | auto | catalog key | URL | path (licensed recordings only)")
+    ap.add_argument("--look", default="auto", help="auto or a film look: " + ", ".join(designlib.LOOKS))
+    ap.add_argument("--quality", default="standard", choices=list(QUALITY))
+    ap.add_argument("--interp", default="none", choices=["none", "rife", "cpu"], help="60 fps: RIFE on GPU runners, ffmpeg minterpolate on CPU (slow)")
+    ap.add_argument("--frames", default="", help="render only a frame range, e.g. 0-90 (testing)")
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--plan_only", action="store_true", help="write film.json / shotlist.md and stop (no render)")
+    ap.add_argument("--out", default=str(MS / "out" / "cinema"))
+    a = ap.parse_args(argv)
+
+    t0 = time.time()
+    out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    for f in out.glob("*"):
+        f.unlink() if f.is_file() else shutil.rmtree(f)
+    work = pathlib.Path(os.environ.get("MS_WORK", "/tmp/motionstudio")) / "cinema"
+    shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
+    W, H = SIZES[a.aspect]
+    q = QUALITY[a.quality]
+    credits = ["Made with Motion Cinema (swanix-autopilot/motionstudio). Characters, sets and textures are generated in code; no AI imagery."]
+
+    # 1. design system first
+    d = designlib.pick(a.brief, a.style, a.look)
+    log(f"design system: {d['name']} (look {d['look']}, grammar: {d['grammar']})")
+    tool("design system (open-design workflow)", "used", d["name"])
+
+    # 2. script
+    script = director.parse(a.brief)
+    log(f"script: {script['kind']} with {len(script['lines'])} lines")
+
+    # 3. voice
+    voice_track, used = None, set()
+    if b(a.voiceover):
+        if a.voice_url:
+            uv = vo.fetch_user_audio(a.voice_url, work)
+            vo.assign_user_audio(script["lines"], uv)
+            for l in script["lines"]:
+                l["vo_len"] = l["end"] - l["start"]
+            used.add("user audio")
+            tool("voiceover", "used", "user-supplied recording")
+        elif a.tts != "none":
+            if a.tts == "chatterbox":
+                tool("chatterbox", "skipped" if not gpu_available() else "available", "opt-in, GPU runner only; using edge-tts")
+            used = vo.synth_lines(script["lines"], work, a.tts, log)
+            tool("voiceover", "used" if used else "failed", f"opt-in TTS: {','.join(sorted(used)) or 'none'}")
+    else:
+        tool("voiceover", "skipped", "voiceover=false")
+
+    # 4. music (licensed recordings only) + beat grid
+    mood = d.get("music_mood", "party")
+    mpath, mcredit, minfo, moff = None, "", None, 0.0
+    try:
+        mpath, mcredit = musiclib.fetch(a.music, work, mood)
+    except Exception as e:
+        log("music unavailable, continuing without:", str(e)[:200])
+        tool("music", "failed", str(e)[:150])
+    if mpath:
+        need = max(a.duration or 0, 15)
+        moff, minfo = finish.pick_section(mpath, need)
+        credits.append("Music: " + mcredit)
+        tool("music", "used", mcredit.splitlines()[0] + (f" · {minfo['bpm']} BPM" if minfo else ""))
+    else:
+        tool("music", "skipped", "none (no generated music by design)")
+
+    # 5. direct
+    opts = {"style": a.style, "aspect": a.aspect, "duration": a.duration, "seed": a.seed, "brief": a.brief, "design": d}
+    plan = director.plan(script, opts, d, minfo)
+    fps = 30
+    film = {"fps": fps, "aspect": a.aspect, "style": a.style, "look": d["look"], "design": d,
+            "bpm": (minfo or {}).get("bpm", 112), "beatOffset": -((minfo or {}).get("zero", 0.0)),
+            "characters": plan["characters"], "shots": plan["shots"], "titles": plan["titles"], "doodles": plan["doodles"],
+            "captions": plan["captions"], "lines": [{k: l[k] for k in ("text", "speaker", "start", "end") if k in l} for l in script["lines"]]}
+    if a.aspect == "16:9":
+        film["letterbox"] = 2.0
+    if q["scale"] != 1:
+        film["size"] = [int(W * q["scale"]) // 2 * 2, int(H * q["scale"]) // 2 * 2]
+    film["msaa"], film["objectBlur"] = q["msaa"], q["objectBlur"]
+    total = plan["end"]
+
+    # 6. voice track + lip-sync bake
+    if used and "user audio" not in used:
+        voice_track = vo.build_track(script["lines"], total, work)
+    elif "user audio" in used:
+        voice_track = str(work / "user_voice.wav")
+    if voice_track:
+        film["mouth"] = vo.bake_mouth(voice_track, int(round(total * fps)) + 1, fps)
+        tool("lip-sync", "used", "amplitude + spectral viseme bake, per frame")
+    if a.frames:
+        film["frames"] = a.frames
+    save_json(out / "film.json", film)
+    save_json(out / "design.json", d)
+    (out / "shotlist.md").write_text(shotlist(film))
+    if a.plan_only:
+        log("plan only: " + str(out / "film.json"))
+        return out / "film.json"
+
+    # 7. render
+    raw = work / "picture.mp4"
+    finish.render(film, MS / "web", raw, work, log=log)
+    tool("three.js + Remotion (cinema)", "used", f"{len(film['shots'])} shots, style {a.style}")
+    if q["scale"] != 1:
+        up = gpu_hooks.realesrgan_upscale(str(raw), str(work / "picture_up.mp4"), W, H) or finish.upscale_cpu(str(raw), str(work / "picture_up.mp4"), W, H)
+        tool("upscale", "used", "real-esrgan" if "real-esrgan" in REPORT["tools"] and REPORT["tools"]["real-esrgan"]["status"] == "used" else "lanczos (CPU)")
+        raw = pathlib.Path(up)
+    if a.interp == "rife":
+        r = gpu_hooks.rife_interpolate(str(raw), str(work / "picture_60.mp4"))
+        if r:
+            raw = pathlib.Path(r)
+    elif a.interp == "cpu":
+        raw = pathlib.Path(finish.interpolate_cpu(str(raw), str(work / "picture_60.mp4")))
+        tool("frame interpolation", "used", "ffmpeg minterpolate (CPU)")
+
+    # 8. sound + mux
+    mus = finish.music_edit(mpath, moff, total, film["shots"], work / "music_edit.wav") if mpath else None
+    final = out / "motion-cinema.mp4"
+    finish.mux(str(raw), voice_track, mus, str(final))
+    credits += [f"Voice: {', '.join(sorted(used))} (opt-in TTS)" if used and "user audio" not in used else ("Voice: user recording" if used else "Voice: none")]
+    credits += ["Code borrowed/adapted (see motionstudio/README.md#credits): Lemo-Opuscar DoF (MIT), Cinetic rhythm analysis (MIT), Humanoit pose/voice-bake ideas (MIT), anidoodle doodle idea (Apache-2.0), papercraft rules (MIT), EffectCraft effect families (MIT/Apache-2.0), OpenDesign workflow (Apache-2.0)."]
+    (out / "credits.txt").write_text("\n\n".join(credits) + "\n")
+    for k, (url, lic, what) in gpu_hooks.CINEMA_HOOKS.items():
+        if k not in REPORT["tools"]:
+            tool(k, "gated", f"{what} ({lic}) - GPU / licensed assets; see README")
+    REPORT.update({"brief": a.brief, "style": a.style, "aspect": a.aspect, "seconds": round(duration(str(final)), 2),
+                   "size_mb": round(final.stat().st_size / 1e6, 2), "elapsed_s": round(time.time() - t0, 1), "design": d["name"], "look": d["look"]})
+    save_json(out / "report.json", REPORT)
+    log(f"done: {final} ({REPORT['size_mb']} MB, {REPORT['seconds']} s) in {REPORT['elapsed_s']} s")
+    summary(film, credits)
+    return final
+
+
+def shotlist(film):
+    rows = ["| # | t | dur | set | camera | lens/focus | grade | notes |", "|---|---|---|---|---|---|---|---|"]
+    for i, s in enumerate(film["shots"]):
+        c = s["camera"]
+        extra = [k for k in ("whipIn", "whipOut", "punch") if k in c] + [k for k in ("flashIn", "fadeIn", "fadeOut") if s.get(k)]
+        rows.append(f"| {i + 1} | {s['start']:.2f} | {s['dur']:.2f} | {s['set']} | {c['move']}{' +handheld' if c.get('shake') else ''} | f{s.get('aperture', 0)} {('rack' if s.get('focus', {}).get('to') else '')} | {s.get('look', film['look'])} | {' '.join(extra)} |")
+    lines = "\n".join(f"- {l['start']:.2f}-{l['end']:.2f} **{l['speaker']}**: {l['text']}" for l in film["lines"])
+    return f"# Shot list\n\nDesign: {film['design']['name']} · look {film['look']} · {film['bpm']} BPM\n\n" + "\n".join(rows) + "\n\n## Lines\n" + lines + "\n"
+
+
+def summary(film, credits):
+    p = os.environ.get("GITHUB_STEP_SUMMARY")
+    text = ["## 🎬 Motion Cinema", f"style `{film['style']}` · design `{film['design']['name']}` · look `{film['look']}` · {REPORT.get('seconds')} s · {REPORT.get('size_mb')} MB · {REPORT.get('elapsed_s')} s to make", "",
+            shotlist(film), "| tool | status | note |", "|---|---|---|"]
+    text += [f"| {k} | {v['status']} | {v['note'][:140].replace('|', '/')} |" for k, v in REPORT["tools"].items()]
+    text += ["", "### Credits", "", *["> " + c.replace("\n", " ") for c in credits]]
+    s = "\n".join(text)
+    if p:
+        with open(p, "a") as f:
+            f.write(s + "\n")
+    else:
+        print(s)
+
+
+if __name__ == "__main__":
+    main()

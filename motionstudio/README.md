@@ -202,6 +202,67 @@ Every engine renders the **same storyboard**, so switching engines never changes
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
+## 🎥 Motion Cinema
+
+**A second button for character films:** rigged 3D characters, lip-sync, a director that plans real camera work,
+and a film-grade picture pipeline. Workflow: **Actions → Motion Cinema (characters + cinematography → MP4)**
+([`.github/workflows/motion-cinema.yml`](../.github/workflows/motion-cinema.yml)). CPU-only free runner, zero paid APIs,
+no AI imagery, no generated music. Motion Studio's own button and engines are unchanged.
+
+[![Run Motion Cinema](https://img.shields.io/badge/▶_Run_workflow-Motion_Cinema-ff2bd6?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-cinema.yml)
+
+```
+brief / JSON script
+  → design system (palette · film look · lighting key · camera grammar)      cinema/design.py
+  → script lines → voice: your recording, or opt-in free TTS (edge-tts/Kokoro) cinema/voice.py
+  → licensed music (Kevin MacLeod, CC BY 4.0) → beat grid                      cinema/music.py, beats.py
+  → director: shot list on the beat (sizes, moves, focus, transitions, titles)  cinema/director.py
+  → lip-sync bake (per-frame open/wide/round mouth channels)                   cinema/voice.py
+  → Remotion + three.js render: characters, sets, lights, shadows,            web/src/cinema/*
+    motion blur, depth of field, bloom, lens flare, light leak, film look, grain
+  → music edit (muffled through the wall indoors) + ducking + loudness → MP4   cinema/finish.py
+```
+
+| Input | Values | Default |
+|---|---|---|
+| `brief` | text, or a JSON script ([schema](skills/cinematography.md#json-script-paste-into-the-brief-input)) | *In this town, everybody is partying… except me. Kyunki mera GATE hai bhai.* |
+| `style` | `blocky` (toy-brick, generic) · `cartoon` (smooth avatars) · `papercraft` (pop-up paper) | `blocky` |
+| `aspect` | `9:16` · `16:9` (letterboxed 2:1) | `9:16` |
+| `duration` | seconds, `0` = follow the voice | `14` |
+| `voiceover` | on/off | on |
+| `voice_url` | your own recording (URL); lines are timed on its speech | — |
+| `tts` | `edge-tts` · `kokoro` · `chatterbox` (GPU runner only, else edge-tts) — only used when no recording is given | `edge-tts` |
+| `music` | `none` · `auto` · `funkorama` · `disco-con-tutti` · `monkeys-spinning-monkeys` · `local-forecast` · `sneaky-snitch` · `fluffing-a-duck` · `investigations` · `inspired` · a URL | `auto` |
+| `look` | `auto` · `clean` · `teal-orange` · `neon-night` · `warm-tungsten` · `pastel-print` · `bleach-bypass` · `kodak-70s` · `moonlight` · `noir` · `toon-pop` | `auto` |
+| `quality` | `draft` (half-res + lanczos) · `standard` (camera motion blur, 2× MSAA) · `high` (+ object motion blur from shutter samples, 4× MSAA, ~3× slower) · `gpu` (self-hosted GPU runner: RIFE 60 fps + Real-ESRGAN) | `standard` |
+
+**Artifact `motion-cinema-<run id>`:** `motion-cinema.mp4`, `shotlist.md`, `film.json` (re-renderable), `design.json`,
+`credits.txt` (music attribution you must keep when posting), `report.json`.
+
+Local: `cd motionstudio/web && npm ci && cd ../.. && pip install -r motionstudio/requirements-cinema.txt && python motionstudio/cinema_run.py --help`.
+
+Docs: [characters](skills/characters.md) · [cinematography](skills/cinematography.md) · [In-this-town template](skills/in-this-town.md).
+
+### What was borrowed, and from where
+
+| Source | Licence | What Motion Cinema uses |
+|---|---|---|
+| [azakhary/humanoit](https://github.com/azakhary/humanoit) | MIT (code); MetaHuman data separately licensed | **Ideas, re-implemented:** torso rotation spread over spine segments and the "Sitting" template as reference for our sit/study poses (`rig.js`); the voice "bake" concept — voice turned into fixed-rate face-channel curves sampled by the renderer (`voice.py bake_mouth`). Face controls (lids, brows, jaw-driven mouth) inform the cartoon face. **Not included (GPU / licence gated):** MetaHuman Speech2Face voice-to-face (needs licensed private models), NeDO cloth (Metal/CUDA), AnyHair strand solver, SAFE-Hair portrait hair (GPU, non-commercial), the Companion app. Listed in `gpu_hooks.CINEMA_HOOKS`. |
+| [Leonxlnx/cinetic](https://github.com/Leonxlnx/cinetic) | MIT | Spectral-flux onset + tempo + pulse-phase beat tracking adapted into `cinema/beats.py`; directing rules (start in action, internal rhythm, cut on music, shutter per shot, clean ending) in `skills/cinematography.md`. |
+| [lemomo-ai/lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar) | code MIT; style docs CC BY-NC 4.0 | Physical depth of field (CoC ∝ \|1/f − 1/z\|, spiral gather, no background bleed over a sharp foreground) adapted from `core/three/post.js` into `post.js`; the "named film looks" idea for the `look` input. Its CC BY-NC style docs are **not** copied; our looks are original values. |
+| [storytold/effectcraft](https://github.com/storytold/effectcraft) | MIT OR Apache-2.0 | Effect families mirrored in our own GLSL: glow/bloom, light leak, lens flare (ghosts + halo), film grain, chromatic aberration. No Rust/WGSL code copied. |
+| [alexgreensh/anidoodle](https://github.com/alexgreensh/anidoodle) | Apache-2.0 | Self-drawing doodle overlay idea (draw-on strokes with line boil) — implemented with rough.js in `Overlays.jsx`. |
+| [xikhar/papercraft](https://github.com/xikhar/papercraft) | MIT | `papercraft` style rules: printed card with thickness, dark cut edge + pale lit lip, dead-matte material, hinge rise with springy overshoot, long lens + tilt-shift focus band. |
+| [nexu-io/open-design](https://github.com/nexu-io/open-design) | Apache-2.0 | Workflow idea: pick the design system before building — `cinema/design.py` commits palette/look/lighting/camera grammar before the director plans shots. |
+| [hzwer/ECCV2022-RIFE](https://github.com/hzwer/ECCV2022-RIFE) | MIT | `gpu_hooks.rife_interpolate` (GPU only, needs `RIFE_DIR` with weights). CPU fallback `--interp cpu` (ffmpeg minterpolate) is opt-in because it is slow. |
+| [xinntao/Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | BSD-3-Clause | `gpu_hooks.realesrgan_upscale` for `quality=draft/gpu` renders on a GPU runner; CPU fallback is a lanczos upscale. |
+| Kevin MacLeod, [incompetech.com](https://incompetech.com) | CC BY 4.0 | Music catalogue, downloaded at run time; credit line written to `credits.txt` and the job summary. |
+| three.js, @react-three/fiber, Remotion, rough.js, edge-tts, Kokoro | MIT / MIT / [Remotion licence](https://www.remotion.dev/license) / MIT / LGPL-3.0 / Apache-2.0 | renderer, doodles, opt-in TTS |
+
+Skipped on purpose: ComfyUI / LTX-Video (AI imagery, GPU), any generated music. Chatterbox stays an opt-in GPU hook.
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
 ## 🛠️ Troubleshooting
 
 | Symptom | Fix |
@@ -213,6 +274,8 @@ Every engine renders the **same storyboard**, so switching engines never changes
 | `self-hosted-gpu` run stuck in "Queued" | no runner with labels `self-hosted, gpu` is online. Cancel and use `ubuntu-latest`. |
 | Captions say "timed from the script" | WhisperX and faster-whisper both failed to install; captions are still synced per scene. |
 | `threejs` is slow | 3D uses software WebGL on CPU; keep it under ~45 s or use `remotion`. |
+| Motion Cinema is slow | it renders real 3D with motion blur + DoF in software WebGL: about 1-2 s per frame on a 4-core runner. Use `quality=draft` for previews. |
+| Motion Cinema `quality=gpu` stuck in "Queued" | it needs a self-hosted runner labelled `self-hosted, gpu`; cancel and use `standard`. |
 | Montage looks generic | add a free `PEXELS_API_KEY` for real stock video instead of Commons photos. |
 
 ## 📁 Layout
@@ -226,7 +289,9 @@ motionstudio/
 ├── web/              # Remotion project (GSAP, anime.js, pixi.js, rough.js, three.js scenes)
 ├── mc/               # Motion Canvas-style scene + Revideo headless renderer
 ├── manim/scenes.py   # Manim scene that plays a plan
-├── skills/           # distilled prompt notes with attribution
+├── cinema/           # Motion Cinema: design · director · voice/lip-sync · beats · music · finish
+├── cinema_run.py     # Motion Cinema CLI (= motion-cinema.yml inputs)
+├── skills/           # distilled prompt notes with attribution (+ characters, cinematography, in-this-town)
 └── assets/           # animated SVGs for this README
 ```
 
