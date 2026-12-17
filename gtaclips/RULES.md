@@ -16,7 +16,6 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - Submit the link within 30 minutes of posting (Telegram pings you).
 
 ## Verdict log (newest last, keep 60)
-- 2026-11-24 11:41 NO  (1 check) 'IShowSpeed LOSES IT in GTA 6 😭 #shorts': length 6s is outside 8-60s
 - 2026-11-24 22:57 NO  (1 check) 'HasanAbi loses it playing GTA 6 😭 #shorts': length 7s is outside 8-60s
 - 2026-11-24 23:45 NO  (1 check) 'IShowSpeed ka GTA 6 mein insane reaction 😭 #shorts': length 7s is outside 8-60s
 - 2026-11-25 01:16 NO  (1 check) 'HasanAbi loses it in GTA 6 💀 #shorts': length 6s is outside 8-60s
@@ -76,3 +75,4 @@ Nothing posts until it says yes. Copy faults get one automatic fix and a re-chec
 - 2026-12-16 07:14 NO  (1 check) 'erobb221 ka GTA 6 mein bura haal 😭 #shorts': length 6s is outside 8-60s
 - 2026-12-16 13:02 NO  (1 check) 'Tminnzy fails INSTANTLY in GTA 6 💀 #shorts': length 5s is outside 8-60s
 - 2026-12-16 21:29 NO  (1 check) 'IShowSpeed loses it in GTA 6 😭 #shorts': length 4s is outside 8-60s
+- 2026-12-17 07:52 NO  (1 check) 'IShowSpeed loses it in GTA 6 😭 #shorts': length 4s is outside 8-60s
