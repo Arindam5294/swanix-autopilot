@@ -120,6 +120,8 @@ def blender_assets(fx, work):
     for ps in fx["physics"]:
         if ps.get("type") != "shatter":
             continue
+        if ps.get("engine") == "physika" and physika_take(fx, ps, work, assets):
+            break  # Physika baked the shatter; Voronoi pieces for the Bullet fallback are not needed
         d = work / "fracture"
         size = ps.get("size", [3.2, 3.0, 0.035])
         p = subprocess.run([sys.executable, str(MS / "blender" / "fracture.py"),
@@ -133,6 +135,35 @@ def blender_assets(fx, work):
             assets["fracture"] = str(d); tool("voronoi fracture + pymeshfix + pymeshlab", "used", line[0])
         break
     return assets
+
+
+def physika_take(fx, ps, work, assets):
+    """Opt-in ("engine": "physika" on a shatter): bake glass shards + chips with Physika (pip-installed at run time
+    by the workflow, plain-Python API only: engine MIT OR Apache-2.0; the GPL Blender add-on is not used).
+    Returns True when blender/physika_bake.py wrote a take; on any failure the shatter falls back to Bullet."""
+    bl = fx.get("blender", {}); fps = int(bl.get("fps", 24))
+    frames = max(2, int(round(min(fx.get("duration", 3), bl.get("max_seconds", 6)) * fps)))
+    size = ps.get("size", [3.2, 3.0, 0.035])
+    spec = {"size": size, "pos": ps.get("pos", [0, 0, 0]), "at": ps.get("at", 1), "impact": ps.get("impact", [0, size[1] * 0.45]),
+            "force": ps.get("force", 6), "dir": ps.get("dir", 1), "fps": fps, "frames": frames, "seed": fx.get("seed", 7),
+            "speed": fx.get("physics_speed", 0.55), "threads": 1}  # one thread: same take in every parallel chunk job
+    pieces = ps.get("pieces", 48)
+    spec["pieces"] = pieces if isinstance(pieces, int) else 48
+    for k in ("mode", "min_size", "strength", "debris", "debris_amount", "max_chips", "striker", "substeps", "iterations"):
+        if k in ps:
+            spec[k] = ps[k]
+    d = work / "physika"
+    t0 = time.time()
+    p = subprocess.run([sys.executable, str(MS / "blender" / "physika_bake.py"), json.dumps(spec), str(d)],
+                       capture_output=True, text=True, timeout=1800)
+    line = [l for l in p.stdout.splitlines() if l.startswith("PHYSIKA ")]
+    if p.returncode or not line or not (d / "physika_take.json").exists():
+        why = (p.stdout + p.stderr).strip()[-240:]
+        tool("physika", "unavailable", f"{why} -> Blender (Bullet) bake")
+        return False
+    assets["physika"] = str(d / "physika_take.json")
+    tool("physika (MIT/Apache engine, run-time pip install)", "used", f"{line[0][8:]} wall {time.time() - t0:.2f}s")
+    return True
 
 
 def blender_frames(fx, work, frames_dir, rng=""):

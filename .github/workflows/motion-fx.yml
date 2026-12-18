@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       brief:
-        description: "FX JSON brief or repo path (demos: examples/fx_demo.json, examples/blender_hero.json, examples/blender_shatter.json)"
+        description: "FX JSON brief or repo path (demos: examples/fx_demo.json, examples/blender_hero.json, examples/blender_shatter.json, examples/blender_shatter_physika.json)"
         required: true
         default: "motionstudio/examples/fx_demo.json"
       engine:
@@ -170,6 +170,12 @@ jobs:
           sudo apt-get install -y -qq libgl1 libopengl0 libegl1 libxkbcommon0 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1
           # GPL tools are installed at run time, never vendored: Voronoi shards cleaned with PyMeshFix + PyMeshLab
           pip install -q "numpy<3" "scipy>=1.11" "pymeshfix>=0.17" "pymeshlab>=2023.12" pillow
+          # Opt-in Physika shatter ("engine": "physika" in the brief): pip-installed at run time, never vendored.
+          # Only its plain-Python API runs (engine MIT OR Apache-2.0); the GPL Blender add-on is not installed.
+          if grep -q '"physika"' /tmp/fx_brief.json; then
+            pip install -q "physika==0.2.1" && python -c "import physika; print('physika ready')" \
+              || echo "::warning::physika install failed; the shatter falls back to Blender's Bullet bake"
+          fi
       - name: Render frames ${{ matrix.range }}
         timeout-minutes: 290
         run: python motionstudio/fx_run.py --stage frames --brief /tmp/fx_brief.json --range "${{ matrix.range }}" --frames_dir /tmp/frames

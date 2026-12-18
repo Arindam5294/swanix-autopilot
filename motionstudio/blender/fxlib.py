@@ -6,6 +6,7 @@
   lightning     branching bolts (midpoint displacement) with flash lights + small body arcs
   sparks        ballistic emissive sparks / dark debris (footfalls, impacts), keyed per frame
   shards        Voronoi pieces from fracture.py thrown analytically (slow-mo safe, no fly-off)
+  physika_take  opt-in: keyframes a Physika take (physika_bake.py JSON: glass shards + chips), no add-on needed
   stage         storm-road set (wet asphalt, light pylons, sky), lights, compositor haze + glow, quality
 """
 import ast, math, os, random
@@ -355,6 +356,66 @@ def shards(frac_dir, meta, pane_origin, at_story, story, fps, coll, rnd, opts):
         ob.keyframe_insert("location", frame=max(1, hit_f - 1)); ob.keyframe_insert("rotation_quaternion", frame=max(1, hit_f - 1))
         obs.append(ob)
     return obs
+
+
+# ------------------------------------------------------------------ physika
+def physika_take(path, offset, frames, coll, opts):
+    """Keyframe a take written by physika_bake.py (normal Python, Physika's MIT/Apache engine): every shard gets
+    per-frame location + rotation and render visibility for its birth/retirement; chips become tiny glass
+    slivers. Nothing from Physika's GPL Blender add-on is used, so this runs in Blender 4.3 and 5.x alike."""
+    import json
+    take = json.load(open(path))
+    mat = glass("glass_physika", opts.get("tint", "#d6f3ff"))
+    off = Vector(offset)
+    n_obj = 0
+    for o in take["objects"]:
+        if o["kind"] == "striker" and not opts.get("show_striker"):
+            continue
+        me = bpy.data.meshes.new("pk_" + o["kind"])
+        me.from_pydata([tuple(v) for v in o["v"]], [], [tuple(f) for f in o["f"]])
+        me.validate(); me.update()
+        if o["kind"] == "striker":
+            m2 = bpy.data.materials.new("striker"); m2.use_nodes = True
+            b = m2.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = hexcol("#2b2f36")
+            b.inputs["Metallic"].default_value = 1.0; b.inputs["Roughness"].default_value = 0.25
+            me.materials.append(m2)
+        else:
+            me.materials.append(mat)
+            for poly in me.polygons:
+                poly.use_smooth = False
+        ob = bpy.data.objects.new("pk_" + o["name"], me); coll.objects.link(ob)
+        ob.rotation_mode = "QUATERNION"
+        for t in o["track"]:
+            f = t[0]
+            ob.location = off + Vector(t[1:4]); ob.rotation_quaternion = Quaternion((t[7], t[4], t[5], t[6]))
+            ob.keyframe_insert("location", frame=f); ob.keyframe_insert("rotation_quaternion", frame=f)
+        _visible_span(ob, o["born"], o["died"], frames)
+        n_obj += 1
+    # chips: shared sliver mesh, one object each, keyed per frame
+    chip = bpy.data.meshes.new("pk_chip")
+    chip.from_pydata([(0.5, 0, 0), (-0.5, 0.4, 0), (-0.4, -0.5, 0.05), (0, 0, 0.35)], [], [(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)])
+    chip.materials.append(mat)
+    cs = float(opts.get("chip_scale", 2.0))  # chips are 3-25 mm; drawn 2x so they read at Shorts resolution
+    for c in take.get("chips", []):
+        tr = c["track"]
+        if not tr:
+            continue
+        ob = bpy.data.objects.new("pk_chip", chip); coll.objects.link(ob)
+        ob.rotation_mode = "XYZ"
+        for t in tr:
+            ob.location = off + Vector(t[1:4]); ob.rotation_euler = Euler(t[4:7]); ob.scale = (max(0.004, t[7]) * cs,) * 3
+            for path in ("location", "rotation_euler", "scale"):
+                ob.keyframe_insert(path, frame=t[0])
+        _visible_span(ob, tr[0][0], frames, frames)
+    return {"objects": n_obj, "chips": len(take.get("chips", [])), **take.get("summary", {})}
+
+
+def _visible_span(ob, born, died, total):
+    """Boolean keys step (constant), so this works with both the legacy and the layered (Blender 4.4+/5) actions."""
+    for f, on in ((1, born <= 1), (born, True), (died + 1, died >= total)):
+        if 1 <= f <= total + 1:
+            ob.hide_render = not on
+            ob.keyframe_insert("hide_render", frame=f)
 
 
 # ------------------------------------------------------------------ stage

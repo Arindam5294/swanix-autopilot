@@ -339,6 +339,7 @@ python motionstudio/fx_run.py --brief '{"engine":"blender","duration":3,"physics
 ```bash
 python motionstudio/fx_run.py --brief motionstudio/examples/blender_hero.json     # 5 s hero shot (slow on CPU)
 python motionstudio/fx_run.py --brief motionstudio/examples/blender_shatter.json  # 3 s glass shatter, draft quality
+python motionstudio/fx_run.py --brief motionstudio/examples/blender_shatter_physika.json  # same shot, Physika bake (opt-in)
 ```
 
 Free tools added to the Blender engine. Everything GPL/AGPL is **fetched at run time** (`blender/setup_tools.py`, the workflow's
@@ -351,6 +352,7 @@ pip step) and never committed here; versions are pinned to commits.
 | own code | `"fx": {"lightning": {"strikes": [0.7, 2.35, 4.1], "arcs": true}}` | branching bolts (midpoint displacement), flicker on/off/on, flash light + sky flash, debris and sparks at the strike point; small electric arcs crawl between the hero's joints every frame | repo |
 | own code | `"fx": {"sparks": {"count": 12, "color": "#ffb347"}}` | footfall sparks: foot contacts are found from the rig, then emissive sparks are thrown ballistically (motion blur turns them into streaks) | repo |
 | [PyMeshFix](https://github.com/pyvista/pymeshfix) + [PyMeshLab](https://github.com/cnr-isti-vclab/PyMeshLab) | `"physics": [{"type": "shatter", "pieces": 56, "impact": [0, 1.3]}]` | `blender/fracture.py` cuts the pane into Voronoi cells (small near the impact, big at the rim), PyMeshFix closes/repairs every piece and PyMeshLab merges close vertices, drops duplicate/null faces and re-orients normals, so shards are clean solids | GPL-3.0 / GPL-3.0 (pip at run time) |
+| [Physika](https://github.com/voyager-so/physika) 0.2.1 (opt-in) | `"physics": [{"type": "shatter", "engine": "physika", "mode": "precut" \| "impact", "pieces": 48, "force": 6}]` (optional `striker`, `min_size`, `strength`, `debris`, `max_chips`, `chip_scale`, `show_striker`) | `blender/physika_bake.py` bakes the shatter outside Blender with Physika's plain-Python API (Jolt-based): the glass pane is precut into bonded Voronoi cells (or split where it is hit in `impact` mode), a hidden striker breaks the glass bonds, and chips fly from the breaks. `blender/fxlib.py` keyframes the take, so no add-on and no Bullet bake are needed (works on the pinned Blender 4.3; the add-on itself needs 4.5+). Classic stage only; the storm-road hero shatter stays analytic. If the pip install or the bake fails, the shatter falls back to the Bullet path. Local test (48 pieces): 0 shards through the floor vs 9 of 48 for Bullet on the identical scene; bake speed is the same at 48 pieces (~0.18 s), 3x faster at 400 and 5x at 1,500 (one thread) | engine MIT OR Apache-2.0 (pip at run time, only in that job). The PyPI wheel also ships its GPL-3.0 Blender add-on files; we never install or import the add-on |
 | own code | `"slowmo": [{"from": 2.1, "to": 3.4, "rate": 0.28}]` | speed ramp: a story clock drives the character, shards, sparks and ghosts, so slow motion is exact | repo |
 | [MakeHuman](https://github.com/makehumancommunity/makehuman) bundled assets | `"character": {"body": "male", "build": "athletic", "style": "neon", "action": "run"}` | base mesh + macro targets + default skeleton/weights (CC0) become a rigged body; `blender/character.py` builds the rig and animates `idle`, `walk`, `point`, `run` procedurally. Styles: `neon` (dark armoured suit, carved panel seams, glowing energy lines, visor, fresnel rim), `toon` (toon shading + ink outline), `silhouette` (black body with a glowing rim) | assets CC0 1.0; MakeHuman/MPFB code AGPL-3.0 (not used) |
 | [blender-procedural-animation-skill](https://github.com/remi-kailli/blender-procedural-animation-skill) | ideas only | animation principles used in the run cycle (anticipation, overlapping spine/head motion) and the self-review checks after render (black-frame check, contact sheet) | MIT |
@@ -449,7 +451,7 @@ motionstudio/
 ├── cinema/           # Motion Cinema: design · director · voice/lip-sync · beats · music · finish
 ├── cinema_run.py     # Motion Cinema CLI (= motion-cinema.yml inputs)
 ├── fx_run.py         # Motion FX CLI (= motion-fx.yml): physics, particles, shaders, film post, SFX
-├── blender/scene.py  # opt-in Blender headless engine (Cycles CPU + Bullet)
+├── blender/scene.py  # opt-in Blender headless engine (Cycles CPU + Bullet; Physika shatter opt-in via blender/physika_bake.py)
 ├── examples/         # fx_demo.json
 ├── web/src/fx/       # Rapier physics · three.quarks particles · shader backgrounds · FX composition
 ├── web/sfx/          # Tone.js offline SFX renderer
@@ -467,7 +469,8 @@ edge-tts (LGPL-3.0, used as a package), FFmpeg (LGPL/GPL).
 Motion FX: Rapier `@dimforge/rapier3d-compat` 0.21.0 (Apache-2.0), three.quarks 0.16.0 (MIT), postprocessing 6.39.6 (Zlib), Tone.js 15.1.22 (MIT),
 puppeteer-core 24.22.0 (Apache-2.0), Blender (GPL-2.0-or-later, run as a separate program).
 Blender engine v2, all fetched at run time, none vendored: Camera Shakify shake data (CC0 1.0; code GPL-3.0 not used), MakeHuman bundled assets
-(CC0 1.0; code AGPL-3.0 not used), PyMeshFix (GPL-3.0), PyMeshLab (GPL-3.0), SciPy (BSD-3), Open Image Denoise (Apache-2.0);
+(CC0 1.0; code AGPL-3.0 not used), PyMeshFix (GPL-3.0), PyMeshLab (GPL-3.0), SciPy (BSD-3), Open Image Denoise (Apache-2.0),
+Physika 0.2.1 (opt-in; engine MIT OR Apache-2.0, plain-Python API only; its GPL-3.0 Blender add-on is not installed or imported);
 ideas from blender-procedural-animation-skill (MIT). LYGIA (Prosperity/Patron) is not used. OpenMontage is AGPL-3.0: only ideas are referenced, no code.
 Skill notes in `skills/` are our own summaries with links to their sources. Wikimedia Commons media keep their own licences.
 Banner, dividers and pipeline art are hand-written SVG in this folder.

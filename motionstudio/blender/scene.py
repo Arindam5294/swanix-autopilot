@@ -7,7 +7,8 @@ Two stages, picked from the brief:
     camera shake (Camera Shakify CC0 data), afterimage trail, lightning, footfall sparks, Voronoi glass shatter
     (cleaned with PyMeshFix + PyMeshLab), slow motion, wet road, haze + glow, AgX grade, motion blur.
   * otherwise the classic physics stage (shatter / collapse / crates with Bullet), now slower, cleaner and
-    with Voronoi shards when fracture pieces are available.
+    with Voronoi shards when fracture pieces are available. A shatter with "engine": "physika" uses a take
+    baked by Physika outside Blender (physika_bake.py, opt-in); if that bake is missing it falls back to Bullet.
 Run-time assets (CC0 MakeHuman data, Camera Shakify shake data, fracture pieces) are prepared by
 setup_tools.py / fracture.py and passed in spec["_assets"]. Blender is GPL; this script only drives it."""
 import json, math, os, random, sys
@@ -232,7 +233,15 @@ def classic():
 
     for ps in spec.get("physics", []):
         P = ps.get("pos", [0, 0, 0]); at = int(round(ps.get("at", 1) * fps)) + 1
-        if ps["type"] == "shatter":
+        if ps["type"] == "shatter" and ps.get("engine") == "physika" and A.get("physika"):
+            # opt-in: shards + chips baked by Physika outside Blender (physika_bake.py), keyed here; no Bullet bake
+            info = fx.physika_take(A["physika"], (0, 0, 0), frames, coll,
+                                   {"tint": ps.get("color", "#d6f3ff"), "show_striker": ps.get("show_striker", False),
+                                    "chip_scale": ps.get("chip_scale", 2.0)})
+            REPORT["shatter"] = "physika " + json.dumps(info)
+        elif ps["type"] == "shatter":
+            if ps.get("engine") == "physika":
+                REPORT["shatter_fallback"] = "physika take unavailable -> Blender (Bullet) bake"
             w, h, d = ps.get("size", [3, 4, 0.2]); m = fx.glass("glass", ps.get("color", "#d6f3ff"))
             force = ps.get("force", 6) * 0.35
             if A.get("fracture") and os.path.exists(os.path.join(A["fracture"], "pieces.json")):
@@ -291,7 +300,9 @@ def classic():
         cam.location = yup(k["pos"]); cam.keyframe_insert("location", frame=f)
         tgt.location = yup(k.get("target", [0, 1.5, 0])); tgt.keyframe_insert("location", frame=f)
     REPORT["shake"] = fx.shake(cam, story, fps, spec.get("shake"), A.get("shakify"), [(p.get("at", 1), 0.8) for p in spec.get("physics", [])])
+    t_bake = __import__("time").time()
     bpy.ops.ptcache.bake_all(bake=True)
+    REPORT["blender_rigidbody_bake_s"] = round(__import__("time").time() - t_bake, 2)
     try:
         fx.compositor(sc, dict({"haze": 0.0, "glow": 0.6, "dispersion": 0.0}, **spec.get("post", {})), AUX)
     except Exception as e:
