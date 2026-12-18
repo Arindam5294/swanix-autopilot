@@ -8,7 +8,12 @@ big ones at the edges), then cleans every piece before Blender sees it:
 Both are pip-installed at run time (setup_tools.py / the workflow); nothing is vendored.
 Writes piece_###.obj + pieces.json (centroids). Falls back to unrepaired convex hulls with a warning.
 
+Opt-in "fracture": "manifold" cuts the same Voronoi cells with Manifold (manifold3d, Apache-2.0, pip-installed at
+run time): the pane is a Manifold solid trimmed by each cell's bisector planes, so every shard comes out watertight
+by construction and the GPL clean-up step is skipped. If manifold3d is missing or fails, the default path runs.
+
     python fracture.py '{"size":[3.2,3,0.03],"pieces":48,"impact":[0,1.3],"seed":7}' out_dir/
+    python fracture.py '{"size":[3.2,3,0.03],"pieces":48,"impact":[0,1.3],"seed":7,"fracture":"manifold"}' out_dir/
 """
 import json, os, sys
 
@@ -16,7 +21,7 @@ import numpy as np
 from scipy.spatial import ConvexHull, HalfspaceIntersection
 
 
-def cells(w, h, d, n, impact, seed):
+def seeds(w, h, n, impact, seed):
     rng = np.random.default_rng(seed)
     ix, iz = impact
     # radial seed distribution: dense near the impact, sparse at the rim
@@ -25,6 +30,11 @@ def cells(w, h, d, n, impact, seed):
     pts = np.stack([ix + r * np.cos(a), iz + r * np.sin(a)], 1)
     pts[:, 0] = np.clip(pts[:, 0], -w / 2 + 0.02, w / 2 - 0.02)
     pts[:, 1] = np.clip(pts[:, 1], 0.02, h - 0.02)
+    return pts
+
+
+def cells(w, h, d, n, impact, seed):
+    pts = seeds(w, h, n, impact, seed)
     out = []
     box = [(-1, 0, 0, -w / 2), (1, 0, 0, -w / 2), (0, -1, 0, -d / 2), (0, 1, 0, -d / 2), (0, 0, -1, 0.0), (0, 0, 1, -h)]
     for i, p in enumerate(pts):
@@ -47,6 +57,36 @@ def cells(w, h, d, n, impact, seed):
             if n @ (v[tri[0]] - c) < 0:
                 f[k] = tri[[0, 2, 1]]
         out.append((v, f))
+    return out
+
+
+def cells_manifold(w, h, d, n, impact, seed):
+    """Same seeds and Voronoi cells, cut with Manifold: pane solid trimmed by bisector planes, nearest seeds first,
+    stopping once the next seed is more than twice the cell's radius away (it can no longer cut the cell)."""
+    import manifold3d as m3
+    pts = seeds(w, h, n, impact, seed)
+    pane = m3.Manifold.cube((w, d, h)).translate((-w / 2, -d / 2, 0.0))
+    out, seen = [], set()
+    for i, p in enumerate(pts):
+        key = (round(float(p[0]), 9), round(float(p[1]), 9))
+        if key in seen:  # clipped seeds can coincide; a duplicate cell would overlap its twin
+            continue
+        seen.add(key)
+        dist = np.hypot(*(pts - p).T)
+        cell = pane
+        for j in np.argsort(dist):
+            if j == i or dist[j] < 1e-9:
+                continue
+            vv = cell.to_mesh().vert_properties[:, :3]
+            if len(vv) == 0 or dist[j] / 2 > np.hypot(vv[:, 0] - p[0], vv[:, 2] - p[1]).max() + 1e-9:
+                break
+            nrm = np.array([p[0] - pts[j][0], 0.0, p[1] - pts[j][1]]) / dist[j]  # keep the side facing p
+            mid = np.array([(p[0] + pts[j][0]) / 2, 0.0, (p[1] + pts[j][1]) / 2])
+            cell = cell.trim_by_plane(tuple(nrm), float(nrm @ mid))
+        if cell.is_empty():
+            continue
+        m = cell.to_mesh()
+        out.append((np.asarray(m.vert_properties[:, :3], float), np.asarray(m.tri_verts, np.int64)))
     return out
 
 
@@ -75,14 +115,34 @@ def clean(v, f, log):
     return v, f
 
 
+def _ver(pkg):
+    try:
+        from importlib.metadata import version
+        return version(pkg)
+    except Exception:
+        return ""
+
+
 def main(spec, out):
     os.makedirs(out, exist_ok=True)
     w, h, d = spec.get("size", [3.2, 3.0, 0.03])
     n = int(spec.get("pieces", 48))
-    pieces = cells(w, h, d, n, spec.get("impact", [0, h * 0.45]), spec.get("seed", 7))
-    log, meta = {}, []
+    impact, seed = spec.get("impact", [0, h * 0.45]), spec.get("seed", 7)
+    log, meta, pieces = {}, [], None
+    if spec.get("fracture") == "manifold":  # opt-in; any failure falls back to the default path below
+        try:
+            import manifold3d
+            pieces = cells_manifold(w, h, d, n, impact, seed)
+            log["manifold3d"] = f"used {_ver('manifold3d')} (Apache-2.0)"
+        except Exception as e:
+            log["manifold3d"] = f"unavailable: {str(e)[:80]} -> scipy + pymeshfix/pymeshlab"
+            pieces = None
+    cleaned = pieces is not None
+    if pieces is None:
+        pieces = cells(w, h, d, n, impact, seed)
     for k, (v, f) in enumerate(pieces):
-        v, f = clean(v, f, log)
+        if not cleaned:
+            v, f = clean(v, f, log)
         if len(f) < 4:
             continue
         c = np.asarray(v).mean(0)

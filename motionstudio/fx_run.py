@@ -124,13 +124,17 @@ def blender_assets(fx, work):
             break  # Physika baked the shatter; Voronoi pieces for the Bullet fallback are not needed
         d = work / "fracture"
         size = ps.get("size", [3.2, 3.0, 0.035])
-        p = subprocess.run([sys.executable, str(MS / "blender" / "fracture.py"),
-                            json.dumps({"size": size, "pieces": ps.get("pieces_n", ps.get("pieces", 48) if isinstance(ps.get("pieces"), int) else 48),
-                                        "impact": ps.get("impact", [0, size[1] * 0.45]), "seed": fx.get("seed", 7)}), str(d)],
+        fspec = {"size": size, "pieces": ps.get("pieces_n", ps.get("pieces", 48) if isinstance(ps.get("pieces"), int) else 48),
+                 "impact": ps.get("impact", [0, size[1] * 0.45]), "seed": fx.get("seed", 7)}
+        if ps.get("fracture") == "manifold":  # opt-in Manifold cut (manifold3d, Apache-2.0); fracture.py falls back itself
+            fspec["fracture"] = "manifold"
+        p = subprocess.run([sys.executable, str(MS / "blender" / "fracture.py"), json.dumps(fspec), str(d)],
                            capture_output=True, text=True)
         line = [l for l in p.stdout.splitlines() if l.startswith("FRACTURE")]
         if p.returncode or not line:
             tool("voronoi fracture", "failed", (p.stdout + p.stderr)[-200:] + " -> box pieces")
+        elif "'manifold3d': 'used" in line[0]:
+            assets["fracture"] = str(d); tool("voronoi fracture cut with manifold3d (Apache-2.0, run-time pip)", "used", line[0])
         else:
             assets["fracture"] = str(d); tool("voronoi fracture + pymeshfix + pymeshlab", "used", line[0])
         break

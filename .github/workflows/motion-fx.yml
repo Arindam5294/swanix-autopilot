@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       brief:
-        description: "FX JSON brief or repo path (demos: examples/fx_demo.json, examples/blender_hero.json, examples/blender_shatter.json, examples/blender_shatter_physika.json)"
+        description: "FX JSON brief or repo path (demos: examples/fx_demo.json, examples/blender_hero.json, examples/blender_shatter.json, examples/blender_shatter_physika.json, examples/blender_shatter_manifold.json)"
         required: true
         default: "motionstudio/examples/fx_demo.json"
       engine:
@@ -175,6 +175,11 @@ jobs:
           if grep -q '"physika"' /tmp/fx_brief.json; then
             pip install -q "physika==0.2.1" && python -c "import physika; print('physika ready')" \
               || echo "::warning::physika install failed; the shatter falls back to Blender's Bullet bake"
+          fi
+          # Opt-in Manifold fracture ("fracture": "manifold" on a shatter): manifold3d (Apache-2.0), pip-installed at run time.
+          if grep -q '"manifold"' /tmp/fx_brief.json; then
+            pip install -q "manifold3d==4.0.0" && python -c "import manifold3d; print('manifold3d ready')" \
+              || echo "::warning::manifold3d install failed; the shatter falls back to the default Voronoi fracture"
           fi
       - name: Render frames ${{ matrix.range }}
         timeout-minutes: 290
