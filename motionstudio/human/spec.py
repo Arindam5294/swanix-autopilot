@@ -58,7 +58,9 @@ SKINS = {"light": "young_caucasian_male2", "light_f": "young_caucasian_female", 
 # Poly Haven CC0 HDRI ids (verified to exist via api.polyhaven.com); the floor/props per set are Stage B work
 SETS = {"studio": "studio_small_08", "street": "urban_street_01", "night_street": "modern_evening_street",
         "room": "small_empty_room_1", "office": "unfinished_office_night", "rooftop": "rooftop_night",
-        "forest": "forest_slope", "arena": "stadium_01", "battlefield": "dikhololo_night"}
+        "forest": "forest_slope", "arena": "stadium_01", "battlefield": "dikhololo_night",
+        "beach": "fish_hoek_beach", "coast_town": "docklands_01", "town_square": "german_town_street", "hilltop": "cape_hill",
+        "storm_coast": "approaching_storm", "tsunami": "beach_cloudy_bridge", "flood_street": "urban_street_01"}
 COLOURS = {"red": "#b3261e", "blue": "#1f4fa3", "black": "#111214", "white": "#e9e9e6", "green": "#2f6b3a", "yellow": "#d8b21c",
            "grey": "#6b6e73", "gray": "#6b6e73", "brown": "#6a4630", "pink": "#d96a8f", "orange": "#d9661f", "purple": "#5a3a8a",
            "navy": "#1b2540", "beige": "#cbb79a"}
