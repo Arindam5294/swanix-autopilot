@@ -6,6 +6,7 @@
   --samples N        Cycles samples override
   --still F --cam closeup-elbow|closeup-knee   one inspection still instead of the shot
   --report out.json  write what was built (assets, licences, clip, settings)
+  --every N          render every Nth frame of the range (quick contact sheets)
 
 Frames are written as OUT_DIR/f_####.png. The stylised hero (character.py / scene.py) is untouched.
 """
@@ -19,7 +20,7 @@ import human  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 BRIEF, ASSETS, OUT = argv[0], argv[1], argv[2]
-opt = {"--range": None, "--stage": "cycles", "--scale": None, "--samples": None, "--still": None, "--cam": None, "--report": None}
+opt = {"--range": None, "--stage": "cycles", "--scale": None, "--samples": None, "--still": None, "--cam": None, "--report": None, "--every": "1", "--measure": None}
 i = 3
 while i < len(argv):
     opt[argv[i]] = argv[i + 1]; i += 2
@@ -35,7 +36,8 @@ sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = NF
 
 # ---------------------------------------------------------------- human + mocap
 rig, meshes, REP = human.build(H, A)
-path = human.retarget(rig, A["bvh"], float(MOC.get("start", 1.5)), SECS, FPS, finger_curl=float(MOC.get("finger_curl", 18)), look_up=float(MOC.get("look_up", 0)), arms_in=float(MOC.get("arms_in", 0)))
+path = human.retarget(rig, A["bvh"], float(MOC.get("start", 1.5)), SECS, FPS, finger_curl=float(MOC.get("finger_curl", 18)), look_up=float(MOC.get("look_up", 0)), arms_in=float(MOC.get("arms_in", 0)),
+                      arms_out=float(MOC.get("arms_out", 0)), cycle=MOC.get("cycle"), tpose_ref=bool(MOC.get("tpose_ref", True)))
 rig.rotation_euler = (0, 0, math.radians(float(MOC.get("heading", 0))))
 rig.location = Vector(MOC.get("offset", [0, 0, 0]))
 
@@ -188,6 +190,46 @@ if opt["--cam"]:
     cam.rotation_euler = (jp - cam.location).to_track_quat("-Z", "Y").to_euler()
     cd.lens = 70; cd.dof.use_dof = False
 
+# ---------------------------------------------------------------- QA: foot slide + framing (--measure 1: report, no render)
+def measure():
+    from bpy_extras.object_utils import world_to_camera_view
+    shoes = [m for m in meshes if "shoes" in m.name]
+    q = {"foot_slide_cm": {}, "frame_min_y": 1.0, "frame_max_y": 0.0, "frame_min_x": 1.0, "frame_max_x": 0.0}
+    side0 = [v.co.x for v in shoes[0].data.vertices] if shoes else []
+    prev = None; sl = {1: [], -1: []}
+    for f in range(1, NF + 1):
+        sc.frame_set(f); dg = bpy.context.evaluated_depsgraph_get()
+        if shoes:
+            e = shoes[0].evaluated_get(dg); mw = e.matrix_world; cur = [mw @ v.co for v in e.data.vertices]
+            if prev:
+                for sg in (1, -1):
+                    pl = [i for i, x in enumerate(side0) if x * sg > 0 and prev[i].z < 0.012 and cur[i].z < 0.012]
+                    if pl:
+                        sl[sg].append(min(math.hypot(cur[i].x - prev[i].x, cur[i].y - prev[i].y) for i in pl))
+                        if os.environ.get("MS_QA_DEBUG") and sl[sg][-1] > 0.008:
+                            print("SLIDE", f, "L" if sg > 0 else "R", round(100 * sl[sg][-1], 2), len(pl))
+            prev = cur
+        for m in meshes[:1] + shoes:
+            e = m.evaluated_get(dg); mw = e.matrix_world
+            vs = e.data.vertices
+            for vi in range(0, len(vs), 25):
+                c = world_to_camera_view(sc, cam, mw @ vs[vi].co)
+                q["frame_min_y"] = min(q["frame_min_y"], c.y); q["frame_max_y"] = max(q["frame_max_y"], c.y)
+                q["frame_min_x"] = min(q["frame_min_x"], c.x); q["frame_max_x"] = max(q["frame_max_x"], c.x)
+    for sg, k in ((1, "L"), (-1, "R")):
+        v = sorted(sl[sg])
+        q["foot_slide_cm"][k] = {"planted_frames": len(v), "median": round(100 * v[len(v) // 2], 2) if v else None,
+                                 "p90": round(100 * v[int(len(v) * 0.9)], 2) if v else None, "max": round(100 * v[-1], 2) if v else None}
+    for k in ("frame_min_y", "frame_max_y", "frame_min_x", "frame_max_x"):
+        q[k] = round(q[k], 3)
+    return q
+
+
+if opt["--measure"]:
+    REP["qa"] = measure(); REP["cycle"] = rig.get("cycle")
+    print("HUMAN_QA", json.dumps(REP["qa"]), REP["cycle"], REP["foot_lock"])
+    sys.exit(0)
+
 # ---------------------------------------------------------------- render settings
 scale = float(opt["--scale"] or R.get("scale", 1.0))
 sc.render.resolution_x, sc.render.resolution_y = W, Hh
@@ -248,7 +290,7 @@ else:
     a, b = 1, NF
     if opt["--range"]:
         a, b = [int(x) for x in opt["--range"].split("-")]
-    for f in range(a, b + 1):
+    for f in range(a, b + 1, int(opt["--every"])):
         sc.frame_set(f)
         sc.render.filepath = os.path.join(OUT, f"f_{f:04d}.png")
         bpy.ops.render.render(write_still=True)

@@ -446,14 +446,18 @@ TWIST = [(f"{a}.{s}", f"{b}.{s}", f"{c}.{s}") for s in "LR" for a, b, c in
           ("upperleg01", "upperleg02", "lowerleg01"), ("lowerleg01", "lowerleg02", "foot"))]
 
 
+SEG_END = {"upperleg01": "lowerleg01", "lowerleg01": "foot", "upperarm01": "lowerarm01", "lowerarm01": "wrist"}
+
+
 def _swing(a, b):
     return a.normalized().rotation_difference(b.normalized()).to_matrix()
 
 
-def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0):
+def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0, tpose_ref=True, cycle=None, arms_out=0.0):
     J, ft, rows = parse_bvh(bvh_path)
     idx = {j["name"]: i for i, j in enumerate(J)}
     R0, P0 = bvh_fk(J, None)
+    RT, _ = bvh_fk(J, rows[0])  # frame 0 of the Hahne BVH release = added reference T-pose
     bones = rig.data.bones
     Rrest = {b.name: b.matrix_local.to_3x3() for b in bones}
     # reference: each mapped target bone, swung so it points like the source bone in the source zero pose
@@ -462,9 +466,19 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
         if tb not in bones:
             continue
         if child:
-            dT = bones[tb].tail_local - bones[tb].head_local
+            # aim the whole limb segment (joint -> next mapped joint), not just this bone: MakeHuman splits thigh and
+            # upper arm into a short bone + a long twist helper that are NOT collinear, so aiming the short bone alone
+            # splayed the femur ~17 deg outward (wide, bow-legged stance) and the upper arm ~6 deg.
+            nxt = SEG_END.get(tb.split(".")[0])
+            end = bones[f"{nxt}.{tb.split('.')[1]}"].head_local if nxt and "." in tb else bones[tb].tail_local
+            dT = end - bones[tb].head_local
             dS = P0[idx[child]] - P0[idx[sj]]
             Rref[tb] = _swing(dT, dS) @ Rrest[tb]
+        elif tpose_ref:
+            # spine/neck/head have no aim direction: take their rotation relative to the BVH frame-0 T-pose
+            # (B. Hahne's 2010 release sets Neck -16 / Neck1 +21 / Head +11 deg there so the actor looks straight
+            # ahead). Relative to the raw zero pose the head hung ~13 deg forward (chin down, "looking at the floor").
+            Rref[tb] = RT[idx[sj]].inverted() @ Rrest[tb]
         else:
             Rref[tb] = Rrest[tb]
     # finger relaxed curl axes (rest space): bend each finger toward its palm
@@ -493,6 +507,50 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="POSE")
     for pb in rig.pose.bones:
         pb.rotation_mode = "QUATERNION"
+    nch = len(rows[0])
+    rot_ch = list(range(3, nch))  # everything but the root position
+
+    def lerp_row(x):
+        a = max(1, min(len(rows) - 2, int(math.floor(x)))); w = x - math.floor(x)
+        return [(1 - w) * u + w * v for u, v in zip(rows[a], rows[a + 1])]
+
+    sample = lerp_row
+    REPORT_CYCLE = None
+    need = (start_s + (n + 1) / fps) * src_fps
+    if cycle or need > len(rows) - 2:
+        # loop one gait cycle (2 steps) so a short clean walk covers any shot length without pops:
+        # find frames a < b one stride apart whose poses match best, wrap there, carry the root forward by the
+        # stride, and cross-fade the last 0.15 s into the matching frames of the next lap.
+        s0 = max(1, int(start_s * src_fps))
+        best = None
+        for a in range(s0, min(len(rows) - 2, s0 + int(0.5 * src_fps)), 2):
+            for b in range(a + int(0.8 * src_fps), min(len(rows) - 2, a + int(1.5 * src_fps)), 2):
+                d = sum(min(abs(rows[a][c] - rows[b][c]), 360 - abs(rows[a][c] - rows[b][c])) for c in rot_ch if c != 4)  # ignore heading (Y-up yaw)
+                d += 4.0 * abs(rows[a][1] - rows[b][1])
+                if best is None or d < best[0]:
+                    best = (d, a, b)
+        _, ca, cb = best
+        per = cb - ca
+        dx, dz = rows[cb][0] - rows[ca][0], rows[cb][2] - rows[ca][2]
+        fade = 0.15 * src_fps
+        REPORT_CYCLE = {"a": ca, "b": cb, "seconds": round(per / src_fps, 3), "pose_err": round(best[0] / len(rot_ch), 2)}
+
+        def sample(x):
+            if x < cb:
+                return lerp_row(x)
+            k = int((x - ca) // per); xl = ca + (x - ca) - k * per
+            r = lerp_row(xl)
+            r[0] += k * dx; r[2] += k * dz
+            if xl > cb - fade:  # blend toward the next lap's start
+                w = (xl - (cb - fade)) / fade; w = w * w * (3 - 2 * w)
+                nx = lerp_row(xl - per); nx[0] += (k + 1) * dx; nx[2] += (k + 1) * dz
+                for c in range(nch):
+                    dv = nx[c] - r[c]
+                    if c >= 3:
+                        dv = (dv + 180) % 360 - 180
+                    r[c] += w * dv
+            return r
+    rig["cycle"] = json.dumps(REPORT_CYCLE)
     prevq = {}
     root_path = []
     first = None
@@ -500,8 +558,7 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
     for f in range(n + 2):  # one extra frame either side for motion blur
         st = start_s + (f - 1) / fps
         x = st * src_fps
-        a = max(1, min(len(rows) - 2, int(math.floor(x)))); w = x - math.floor(x)
-        row = [(1 - w) * u + w * v for u, v in zip(rows[a], rows[a + 1])]
+        row = sample(x)
         Rs, Ps = bvh_fk(J, row)
         W = {}
         for tb in order:
@@ -532,6 +589,18 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
                         best = (side, Rm)
                 for tb in (u, l):
                     W[tb] = best[1] @ W[tb]
+        if arms_out:  # MakeHuman's shoulders sit ~2 cm narrower and its thighs are fuller than the CMU actors': abduct
+            # the arm slightly (about the chest's forward axis) so the forward swing passes beside the thigh, not across it
+            fwd = Rs[idx["Spine1"]] @ Vector((0, -1, 0)); latw = Rs[hip] @ Vector((1, 0, 0))
+            for s_, sg_side in (("L", 1), ("R", -1)):
+                u, l = f"upperarm01.{s_}", f"lowerarm01.{s_}"
+                if u not in W:
+                    continue
+                d = W[u] @ Vector((0, 1, 0))
+                Rm = max((Matrix.Rotation(sg * math.radians(arms_out), 3, fwd) for sg in (1, -1)),
+                         key=lambda Rm: (Rm @ d).dot(latw) * sg_side)
+                for tb in (u, l):
+                    W[tb] = Rm @ W[tb]
         # twist distribution on the helper bones
         basis = {}
         for u, h, l in TWIST:
@@ -575,52 +644,78 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
     return root_path
 
 
-# ---------------------------------------------------------------- foot locking (less foot sliding)
-def foot_lock(rig, frames, fps, speed=0.45, lift=0.05, ramp=2):
-    """Detect stance per foot from the retargeted FK (ankle slow + near its lowest height), hold the ankle's
-    horizontal position during each stance with a 2-bone IK (thigh + shin, incl. twist helpers) and blend in/out.
-    Returns per-side stance frame counts."""
+# ---------------------------------------------------------------- foot locking (planted feet don't slide)
+def foot_lock(rig, frames, fps, speed=0.6, lift=0.045, ramp=3):
+    """Heel-then-ball contact locking. Per foot and frame the contact point is the heel (ankle) while it is low and
+    slow, else the ball of the foot (toe joints) while that is low and slow. Each contact point is pinned to the floor
+    position it had when it landed (the ball inherits the heel's correction at the hand-over, so the roll stays
+    continuous); the FK foot rotation is kept, so heel-strike -> flat -> toe-off still rolls naturally. The ankle is
+    moved by that correction with a 2-bone IK (thigh + shin incl. twist helpers), ramped in/out over `ramp` frames.
+    Returns per-side counts of pinned frames."""
     sc = bpy.context.scene
-    ank = {s: [] for s in "LR"}
+    pb = rig.pose.bones
+    A = {s: [] for s in "LR"}; T = {s: [] for s in "LR"}
     for f in range(0, frames + 2):
         sc.frame_set(f)
         for s in "LR":
-            ank[s].append((rig.matrix_world @ rig.pose.bones[f"foot.{s}"].head).copy())
+            A[s].append((rig.matrix_world @ pb[f"foot.{s}"].head).copy())
+            balls = [rig.matrix_world @ pb[f"toe{k}-1.{s}"].head for k in (1, 3, 5) if f"toe{k}-1.{s}" in pb]
+            T[s].append(sum(balls, Vector()) / len(balls) if balls else A[s][-1].copy())
     out = {}
+    n = frames + 2
     for s in "LR":
-        A = ank[s]; zmin = min(p.z for p in A)
-        st = []
-        for f in range(len(A)):
-            a, b = A[max(0, f - 1)], A[min(len(A) - 1, f + 1)]
-            v = math.hypot(b.x - a.x, b.y - a.y) / (2.0 / fps) if 0 < f < len(A) - 1 else 9
-            st.append(v < speed and A[f].z < zmin + lift)
-        runs, f = [], 0
-        while f < len(st):
-            if st[f]:
+        def planted(P, f, z0):
+            a, b = P[max(0, f - 1)], P[min(n - 1, f + 1)]
+            v = math.hypot(b.x - a.x, b.y - a.y) / ((min(n - 1, f + 1) - max(0, f - 1)) / fps)
+            return v < speed and P[f].z < z0 + lift
+        za = min(p.z for p in A[s]); zt = min(p.z for p in T[s])
+        kind = ["heel" if planted(A[s], f, za) else "ball" if planted(T[s], f, zt) else None for f in range(n)]
+        # drop 1-2 frame blips
+        f = 0
+        while f < n:
+            if kind[f]:
                 g = f
-                while g + 1 < len(st) and st[g + 1]:
+                while g + 1 < n and kind[g + 1]:
                     g += 1
-                if g - f >= 2:
-                    runs.append((f, g))
+                if g - f < 2:
+                    for k in range(f, g + 1):
+                        kind[k] = None
                 f = g + 1
             else:
                 f += 1
+        corr = [None] * n
+        anchor, cur = None, None
+        for f in range(n):
+            k = kind[f]
+            if k is None:
+                anchor, cur = None, None
+                continue
+            P = A[s] if k == "heel" else T[s]
+            if k != cur:
+                prev = corr[f - 1] if f > 0 and corr[f - 1] is not None else Vector((0, 0, 0))
+                anchor = Vector((P[f].x + prev.x, P[f].y + prev.y, 0)); cur = k
+            corr[f] = Vector((anchor.x - P[f].x, anchor.y - P[f].y, 0))
+        infl = [1.0 if c is not None else 0.0 for c in corr]
+        cv = [c if c is not None else Vector((0, 0, 0)) for c in corr]
+        for f in range(n):  # ramp the correction in/out around each pinned run
+            if corr[f] is None:
+                best = None
+                for d in range(1, ramp + 1):
+                    for g in (f - d, f + d):
+                        if 0 <= g < n and corr[g] is not None and best is None:
+                            best = (d, g)
+                    if best:
+                        break
+                if best:
+                    w = 1.0 - best[0] / (ramp + 1.0); w = w * w * (3 - 2 * w)
+                    cv[f] = corr[best[1]] * w; infl[f] = w
         tgt = bpy.data.objects.new(f"footlock.{s}", None); sc.collection.objects.link(tgt)
-        infl = [0.0] * len(A); loc = [p.copy() for p in A]
-        for a, b in runs:
-            hx = sum(A[k].x for k in range(a, b + 1)) / (b - a + 1)
-            hy = sum(A[k].y for k in range(a, b + 1)) / (b - a + 1)
-            for k in range(max(0, a - ramp), min(len(A), b + ramp + 1)):
-                w = 1.0 if a <= k <= b else max(0.0, 1.0 - (a - k if k < a else k - b) / (ramp + 1.0))
-                if w > infl[k]:
-                    infl[k] = w
-                    loc[k] = Vector((A[k].x + (hx - A[k].x) * w, A[k].y + (hy - A[k].y) * w, A[k].z))
-        pb = rig.pose.bones[f"lowerleg02.{s}"]
-        c = pb.constraints.new("IK"); c.target = tgt; c.chain_count = 4; c.use_tail = True
+        c = pb[f"lowerleg02.{s}"].constraints.new("IK"); c.target = tgt; c.chain_count = 4; c.use_tail = True
         c.use_stretch = False
-        # IK aims the shin's tail (= ankle) at the target; keep the knee bending forward via the current pose
-        for k in range(len(A)):
-            tgt.location = loc[k]; tgt.keyframe_insert("location", frame=k)
-            c.influence = infl[k]; c.keyframe_insert("influence", frame=k)
-        out[s] = sum(1 for x in infl if x >= 1.0)
+        for f in range(n):
+            tgt.location = A[s][f] + cv[f]; tgt.keyframe_insert("location", frame=f)
+            c.influence = infl[f]; c.keyframe_insert("influence", frame=f)
+        out[s] = sum(1 for x in corr if x is not None)
+        if os.environ.get("MS_QA_DEBUG"):
+            print("LOCK", s, "".join({None: '.', 'heel': 'h', 'ball': 'b'}[k] for k in kind))
     return out

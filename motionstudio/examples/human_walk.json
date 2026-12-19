@@ -1,0 +1,70 @@
+{
+ "engine": "human",
+ "title": "Realistic human: natural walk toward camera (CMU 07_06, looped gait cycle)",
+ "seconds": 5.0,
+ "fps": 24,
+ "size": [
+  1920,
+  1080
+ ],
+ "human": {
+  "body": "male",
+  "skin": "young_caucasian_male2",
+  "muscle": 0.3,
+  "hair": "short02",
+  "eyebrows": "eyebrow001",
+  "eyelashes": "eyelashes01",
+  "eyes": "brown",
+  "clothes": [
+   "male_casualsuit06",
+   "shoes05"
+  ],
+  "tone": [
+   1.0,
+   0.87,
+   0.76
+  ]
+ },
+ "mocap": {
+  "clip": "07_06",
+  "start": 0.3,
+  "heading": 0,
+  "cycle": true,
+  "finger_curl": 28,
+  "look_up": 0,
+  "arms_in": 0,
+  "arms_out": 5,
+  "tpose_ref": true,
+  "foot_lock": true
+ },
+ "set": {
+  "hdri": "studio_small_08",
+  "floor": "concrete_floor_worn_001",
+  "hdri_strength": 0.35,
+  "floor_tint": [
+   0.4,
+   0.4,
+   0.42
+  ]
+ },
+ "camera": {
+  "lens": 40,
+  "fstop": 2.8,
+  "azimuth": -25,
+  "distance": 5.4,
+  "distance_end": 4.9,
+  "height": 1.25,
+  "handheld": 1.0,
+  "aim_height": 0.92
+ },
+ "render": {
+  "samples": 64,
+  "noise_threshold": 0.02,
+  "shutter": 0.5,
+  "exposure": -0.4,
+  "quality": "final"
+ },
+ "preview": [],
+ "inspect_frame": 40,
+ "_note": "Opt-in realistic-human walk (engine human). CMU 07_06 'walk', one gait cycle auto-looped to 5 s; full body framed. Run with the 'Motion Human' workflow, brief motionstudio/examples/human_walk.json."
+}

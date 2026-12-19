@@ -30,8 +30,8 @@
   "start": 1.5,
   "heading": 0,
   "finger_curl": 18,
-  "look_up": 8,
-  "arms_in": 7
+  "look_up": 0,
+  "arms_in": 0
  },
  "set": {
   "hdri": "studio_small_08",
@@ -64,5 +64,5 @@
   "eevee"
  ],
  "inspect_frame": 40,
- "_note": "Opt-in realistic-human test (engine human). Run with the 'Motion Human' workflow. Previews: set preview to [] to skip."
+ "_note": "Opt-in realistic-human test (engine human). Run with the 'Motion Human' workflow. Previews: set preview to [] to skip. look_up/arms_in now 0: the retarget aims whole limb segments and uses the BVH T-pose for the neck/head (see human.py)."
 }
