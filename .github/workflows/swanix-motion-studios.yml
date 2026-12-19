@@ -7,11 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       tool:
-        description: 'Tool (auto picks from the prompt; director = simple prompt -> director script -> video)'
+        description: 'What to make: movie-human / movie-blocky / movie-cartoon (story -> animated film), explainer, brand-explainer, or auto'
         type: choice
         default: auto
         options:
         - auto
+        - movie-human
+        - movie-blocky
+        - movie-cartoon
+        - movie-papercraft
+        - explainer
+        - brand-explainer
         - director
         - studio
         - cinema
@@ -21,7 +27,7 @@ on:
         - human-spec
         - human-inspect
       prompt:
-        description: Prompt, script, or JSON brief / repo path (fx, human, human-spec, human-inspect)
+        description: 'Your idea: a story, a topic, or a brand + what it does (any language). JSON briefs work too'
         required: true
         default: How black holes bend time, in 30 seconds
       engine:
