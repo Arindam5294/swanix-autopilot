@@ -1,4 +1,4 @@
-"""Mix: every Studio engine in one video. Each scene goes to the engine that suits it best (charts and lists ->
+"""Mix: Studio engines working together in one video. Each scene goes to the engine that suits it best (charts and lists ->
 Remotion, maths -> Manim, 3D / space -> three.js, real-world footage -> Montage when a stock key is set; the
 storyboard may also name a scene's "engine"). Consecutive scenes on the same engine render together, any engine
 that fails falls back to Remotion for its scenes only, and the parts are joined at the exact plan length."""
@@ -28,13 +28,34 @@ def pick(s):
     return "remotion"
 
 
+def balance(scenes, chosen):
+    """Every video uses several engines together: with 4+ scenes, the hook opens in 3D (three.js), a list or
+    diagram scene is drawn by Manim, and a real-world scene uses footage (Montage) when a stock key is set, so no
+    video is one engine alone. Data scenes (stat, chart, cta) always stay on Remotion for sharp type."""
+    chosen = list(chosen)
+    if len(scenes) < 4:
+        return chosen
+    free = lambda i: scenes[i].get("type") not in ("stat", "chart", "cta") and not scenes[i].get("engine")
+    if "threejs" not in chosen and free(0):
+        chosen[0] = "threejs"
+    if "manim" not in chosen and have("manim"):
+        for i, s in enumerate(scenes):
+            if i and free(i) and s.get("type") in ("diagram", "bullets") and chosen[i] == "remotion":
+                chosen[i] = "manim"; break
+    if "montage" not in chosen and (os.environ.get("PEXELS_API_KEY") or os.environ.get("PIXABAY_API_KEY")):
+        for i, s in enumerate(scenes):
+            if i and free(i) and s.get("type") in ("title", "quote") and chosen[i] == "remotion":
+                chosen[i] = "montage"; break
+    return chosen
+
+
 def render(plan, out, work):
     from engines import get
     work = pathlib.Path(work) / "mix"; work.mkdir(parents=True, exist_ok=True)
     w, h = SIZES[plan["aspect"]]
+    chosen = balance(plan["scenes"], [pick(s) for s in plan["scenes"]])
     groups = []
-    for s in plan["scenes"]:
-        e = pick(s)
+    for s, e in zip(plan["scenes"], chosen):
         if groups and groups[-1][0] == e:
             groups[-1][1].append(s)
         else:
