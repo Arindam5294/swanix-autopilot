@@ -138,6 +138,7 @@ def script_md(b):
 
 
 PRESETS = {  # tool input -> (real tool, character style, prompt lead)
+    "movie-ai": ("ai-film", None, ""),          # best quality: realistic AI-generated shots (Gemini video, paid tier)
     "movie-human": ("director", "human", ""),
     "movie-blocky": ("director", "blocky", ""),
     "movie-cartoon": ("director", "cartoon", ""),
@@ -229,6 +230,9 @@ def build_cfg(i):
         c |= {"prompt": prompt, "review_only": "false" if render else "true", "render": "true" if render else "false",
               "use_llm": E("use_llm", "true"), "spec": "", "duration": str(int(dur) if dur else 30), "aspect": aspect if aspect in ("9:16", "16:9", "1:1") else "16:9",
               "quality": {"draft": "draft", "high": "final", "gpu": "final"}.get(q, "standard")}
+    elif tool == "ai-film":
+        c |= {"prompt": prompt, "aspect": aspect if aspect in ("9:16", "16:9") else "9:16", "duration": str(int(dur) if dur else 40),
+              "voice": "false" if voice == "none" else "true", "music": "false" if music == "none" else "true"}
     elif tool == "human-spec":
         c |= {"spec": prompt, "render": "true", "quality": {"draft": "draft", "high": "final", "gpu": "final"}.get(q, "standard")}
     elif tool == "human-inspect":
@@ -304,6 +308,9 @@ def main():
             cmd = [py, str(MS / "human_run.py"), "--brief", c["brief"]]
         elif t == "human-director":
             cmd = [py, str(MS / "human" / "director.py"), "--prompt", c["prompt"], "--duration", c.get("duration", "30"), "--aspect", c.get("aspect", "16:9"), "--out", str(MS / "out" / "human_director")]
+        elif t == "ai-film":
+            cmd = [py, str(MS / "ai_film.py"), "--prompt", c["prompt"], "--aspect", c["aspect"], "--duration", c["duration"],
+                   "--voice", c["voice"], "--music", c["music"]]
         elif t == "human-spec":
             p = MS / "out" / "spec_in.json"; p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(as_json(c["spec"])))
