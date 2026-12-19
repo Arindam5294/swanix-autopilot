@@ -45,7 +45,7 @@ def main(argv=None):
     # 1. storyboard
     if a.plan:
         p = planner.normalize(json.loads(pathlib.Path(a.plan).read_text()), a.aspect, seconds,
-                              a.engine if a.engine != "auto" else "remotion")
+                              a.engine if a.engine != "auto" else "mix")
         p["planned_by"] = "file"
     else:
         p = planner.write(a.prompt, a.aspect, seconds, a.engine)
