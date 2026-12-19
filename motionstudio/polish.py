@@ -113,7 +113,7 @@ def polish(a):
     work = tempfile.mkdtemp(prefix="polish_")
     fx = pick_fx(" ".join([a.mood, a.title, a.tagline])) if a.fx == "auto" else a.fx
     grade = ("curves=all='0/0 0.25/0.21 0.5/0.5 0.75/0.79 1/1',colorbalance=rs=-0.04:bs=0.05:rh=0.05:bh=-0.04,"
-             "eq=saturation=1.06,vignette=PI/5,noise=alls=5:allf=t")
+             "eq=saturation=1.06,vignette=PI/5,noise=alls=3:allf=t")
     body = os.path.join(work, "body.mp4")
     if fx != "none":
         pl = plate(fx, w, h, fps, work)
@@ -138,7 +138,8 @@ def polish(a):
     streams = "".join(f"[{i}:v][{i}:a]" if has_audio else f"[{i}:v]" for i in range(n))
     fc = f"{streams}concat=n={n}:v=1:a={1 if has_audio else 0}[v]" + ("[a]" if has_audio else "")
     sh(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", "[v]", *(["-map", "[a]", "-c:a", "aac", "-b:a", "160k"] if has_audio else []),
-        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "9M", "-bufsize", "18M",   # grain + rain explode the
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])                                      # bitrate; cap keeps it < 50 MB
     raw = os.path.join(work, "raw_" + os.path.basename(v))   # kept out of the output folder: one finished file is delivered
     shutil.move(v, raw); shutil.move(out, v)
     print(json.dumps({"polished": v, "fx": fx, "cards": bool(a.cards), "seconds": round(probe(v)[2], 2), "raw": raw}))
