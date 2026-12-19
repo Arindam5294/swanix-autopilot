@@ -61,7 +61,7 @@ ACT_RX = [("run", r"\b(run|running|daud|bhaag|bhag)"), ("wave", r"\b(wave|waves|
 SET_RX = [("street", r"\b(street|road|gali|sadak|market|bazaar|city)"), ("night_street", r"\b(night street|raat)"),
           ("room", r"\b(room|kamra|ghar|home|bedroom)"), ("office", r"\b(office|work|desk)"), ("rooftop", r"\b(roof|chhat|terrace)"),
           ("forest", r"\b(forest|jungle|jangal|park)"), ("arena", r"\b(arena|stadium|ring|ground)"), ("battlefield", r"\b(battle|war|yudh)")]
-F_RX = r"\b(girl|woman|she|her|ladki|aurat|didi|behen|mother|maa|female|lady)\b"
+F_RX = r"\b(girl|woman|she|her|ladki|aurat|didi|behen|mother|maa|female|lady|saheli|apni dost|girlfriend)\b"
 
 
 def _first(table, text, default):

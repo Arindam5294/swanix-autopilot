@@ -113,7 +113,8 @@ def validate(spec):
             raise SpecError(f"scene {sc['id']} has no shots")
         for hi, sh in enumerate(sc["shots"]):
             sh["id"] = sh.get("id") or f"{sc['id']}{chr(97 + hi)}"
-            sh["seconds"] = max(2.0, min(8.0, float(sh.get("seconds", 4))))
+            m = re.search(r"\d+(\.\d+)?", str(sh.get("seconds", 4)))
+            sh["seconds"] = max(2.0, min(8.0, float(m.group()) if m else 4.0))
             acts = sh.get("actions") or []
             if not acts:
                 raise SpecError(f"shot {sh['id']} has no character action (show, don't tell)")
@@ -133,7 +134,8 @@ def validate(spec):
                 issues.append(f"shot {sh['id']}: close-up on movement -> full"); size = "full"
             sh["size"] = size
             sh["min_cam_m"] = max(0.35, MIN_CAM[size])
-            sh["lens"] = max(24, min(85, int(sh.get("lens", 35 if size in ("wide", "full") else 50))))
+            m = re.search(r"\d+", str(sh.get("lens", "")))
+            sh["lens"] = max(24, min(85, int(m.group()) if m else (35 if size in ("wide", "full") else 50)))
             sh["move"] = sh.get("move") if sh.get("move") in ("static", "push", "dolly", "pan", "orbit", "crane") else ("dolly" if loco else "push")
             is_talk = bool(sh.get("to_camera")) or (len(acts) == 1 and acts[0]["action"] == "talk" and size in ("medium", "close"))
             sh["talk_to_camera"] = is_talk
