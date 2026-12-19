@@ -22,6 +22,20 @@ PRESETS = {
     "forest":      {"hdri": "forest_slope", "floor": "forrest_ground_01", "mode": "hdri", "hdri_strength": 0.9, "floor_scale": 0.3, "mood": "day"},
     "arena":       {"hdri": "stadium_01", "floor": "sparse_grass", "mode": "hdri", "hdri_strength": 1.0, "floor_scale": 0.3, "mood": "day"},
     "battlefield": {"hdri": "dikhololo_night", "floor": "rocky_terrain_02", "mode": "hdri", "hdri_strength": 1.4, "floor_scale": 0.3, "mood": "tense"},
+    # outdoor / coastal / disaster sets (2026-12-19). "water" adds a simulated ocean surface (Blender Ocean modifier):
+    # level_from -> level_to is the water height in metres over the shot (rising flood), wave the swell size,
+    # wall the distance of a tsunami wave front that rolls in toward the action over the shot (0 = none)
+    "beach":       {"hdri": "fish_hoek_beach", "floor": "coast_sand_01", "mode": "hdri", "hdri_strength": 1.0, "floor_scale": 0.3, "mood": "day",
+                    "water": {"level_from": -0.4, "level_to": -0.4, "wave": 1.2, "offset": 14.0}},
+    "coast_town":  {"hdri": "docklands_01", "floor": "concrete_floor_02", "mode": "hdri", "hdri_strength": 1.0, "floor_scale": 0.3, "mood": "day"},
+    "town_square": {"hdri": "german_town_street", "floor": "cobblestone_floor_01", "mode": "hdri", "hdri_strength": 1.0, "floor_scale": 0.3, "mood": "day"},
+    "hilltop":     {"hdri": "cape_hill", "floor": "sparse_grass", "mode": "hdri", "hdri_strength": 1.0, "floor_scale": 0.3, "mood": "warm"},
+    "storm_coast": {"hdri": "approaching_storm", "floor": "coast_sand_02", "mode": "hdri", "hdri_strength": 0.8, "floor_scale": 0.3, "mood": "tense",
+                    "water": {"level_from": -0.3, "level_to": -0.3, "wave": 3.0, "offset": 10.0}},
+    "tsunami":     {"hdri": "beach_cloudy_bridge", "floor": "coast_sand_01", "mode": "hdri", "hdri_strength": 0.7, "floor_scale": 0.3, "mood": "tense",
+                    "water": {"level_from": -0.3, "level_to": -0.3, "wave": 4.0, "offset": 8.0, "wall": 60.0, "wall_height": 9.0}},
+    "flood_street": {"hdri": "urban_street_01", "floor": "asphalt_02", "mode": "hdri", "hdri_strength": 0.75, "floor_scale": 0.25, "mood": "tense",
+                    "water": {"level_from": 0.02, "level_to": 0.6, "wave": 0.4, "offset": 0.0}},
 }
 
 # mood -> light rig: (key energy x, key colour), (fill x, colour), (rim x, colour), hdri strength x, exposure offset
