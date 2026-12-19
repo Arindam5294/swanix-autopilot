@@ -366,9 +366,9 @@ export function stage(o = {}) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
   const cyc = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, 16, 64, 1, true, Math.PI * 0.75, Math.PI * 1.5), M({ color: o.paper ? "#e8d9c4" : "#262a3d", side: THREE.BackSide, roughness: 1 }));
   cyc.position.y = 8; g.add(cyc);
-  const hemi = new THREE.HemisphereLight("#c6d4ff", "#20182a", 0.8); g.add(hemi);
+  const hemi = new THREE.HemisphereLight("#d9e1ec", "#1c1d22", 0.8); g.add(hemi);
   const key = new THREE.DirectionalLight("#fff0dc", 2.2); key.position.set(-6, 10, 8); key.castShadow = true; g.add(key, key.target);
-  const rim = new THREE.SpotLight("#7c5cff", 120, 30, 0.5, 0.7, 1.4); rim.position.set(5, 7, -6); g.add(rim, rim.target);
+  const rim = new THREE.SpotLight("#cfd8e6", 70, 30, 0.5, 0.7, 1.4);   // neutral rim: the old violet rim tinted every stage film pink rim.position.set(5, 7, -6); g.add(rim, rim.target);
   return { group: g, key, fog: new THREE.FogExp2(o.paper ? "#eadbc8" : "#0b0d16", 0.02), risers: [], anchors: { center: [0, 0, 0] }, update() {} };
 }
 
