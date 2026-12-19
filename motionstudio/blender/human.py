@@ -847,6 +847,49 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
     return root_path
 
 
+# ---------------------------------------------------------------- eye blinks (upper/lower lid bones of the CC0 rig)
+def add_blinks(rig, frames, fps, seed=0, first_s=None, every=(2.4, 4.6), upper_deg=30.0, lower_deg=9.0):
+    """Natural blinks on the default skeleton's lid bones (orbicularis03 = upper, orbicularis04 = lower): 2 frames to
+    close, 1 closed, 3 to open (~0.25 s at 24 fps), every 2.4-4.6 s (seeded). Writes over the retarget's keys in each
+    blink window only. Returns the frames where the lids are fully closed."""
+    import random
+    rnd = random.Random(seed)
+    bones = rig.data.bones
+    axes = {}
+    for side in "LR":
+        for nm, deg, down in ((f"orbicularis03.{side}", upper_deg, True), (f"orbicularis04.{side}", lower_deg, False)):
+            if nm not in bones:
+                continue
+            b = bones[nm]; d = b.tail_local - b.head_local
+            ax_local = Vector((1, 0, 0))  # bone-local X = the hinge across the eye
+            ax_arm = b.matrix_local.to_3x3() @ ax_local
+            # pick the sign that moves the lid tip down (upper) or up (lower)
+            sgn = 1.0
+            dz = (Matrix.Rotation(math.radians(deg), 3, ax_arm) @ d).z - d.z
+            if (dz > 0) == down:
+                sgn = -1.0
+            axes[nm] = (ax_local, sgn * math.radians(deg))
+    if not axes:
+        return []
+    shape = [0.0, 0.55, 1.0, 1.0, 0.7, 0.35, 0.1, 0.0]  # per frame from blink start
+    t = first_s if first_s is not None else rnd.uniform(0.6, 1.8)
+    closed = []
+    while True:
+        f0 = int(round(t * fps))
+        if f0 + len(shape) > frames + 1:
+            break
+        for k, w in enumerate(shape):
+            f = f0 + k
+            for nm, (ax, ang) in axes.items():
+                pb = rig.pose.bones[nm]
+                pb.rotation_mode = "QUATERNION"
+                pb.rotation_quaternion = Quaternion(ax, ang * w)
+                pb.keyframe_insert("rotation_quaternion", frame=f)
+        closed.append(f0 + 2)
+        t += rnd.uniform(*every)
+    return closed
+
+
 # ---------------------------------------------------------------- several actions in one shot (0.3 s blends)
 def retarget_sequence(rig, segs, bvh_paths, fps, blend_s=0.3, **kw):
     """segs: [{"clip", "start", "seconds", "cycle", "arms_out", "finger_curl", ...}] played back to back on one rig.

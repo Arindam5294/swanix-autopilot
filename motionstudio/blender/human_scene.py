@@ -65,6 +65,7 @@ for k, c in enumerate(S["characters"]):
     segs = c["segments"]
     path = human.retarget_sequence(rig, segs, A["bvh"], FPS, blend_s=0.3, hand_pose="relaxed",
                                    hand_seed=json.dumps(c["human"], sort_keys=True))
+    blinks = human.add_blinks(rig, NF, FPS, seed=k + 1) if S.get("blink", True) else []
     mark = Vector((*c.get("mark", [0.0, 0.0]), 0.0))
     # orient: a travelling clip turns so its travel goes the asked direction; a standing clip turns its body
     disp = Vector((path[-1].x - path[0].x, path[-1].y - path[0].y, 0)) if path else Vector()
@@ -102,7 +103,7 @@ for k, c in enumerate(S["characters"]):
     P = [M @ p for p in path]
     chars.append({"id": c["id"], "rig": rig, "meshes": meshes, "P": P, "height": max(v.co.z for v in meshes[0].data.vertices)})
     REP["characters"].append({"id": c["id"], "segments": segs, "heading_deg": round(math.degrees(rot), 1), "foot_lock": fl,
-                              "assets": rep.get("assets"), "recolour": rep.get("recolour"), "macro": rep.get("macro")})
+                              "assets": rep.get("assets"), "recolour": rep.get("recolour"), "macro": rep.get("macro"), "blinks": blinks})
 
 # a plain procedural seat under anyone who sits (sit / stand_up takes need one; no external prop asset)
 for c, cs in zip(chars, S["characters"]):

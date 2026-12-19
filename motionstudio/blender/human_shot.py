@@ -42,6 +42,9 @@ path = human.retarget(rig, A["bvh"], float(MOC.get("start", 1.5)), SECS, FPS, fi
                       arms_out=float(MOC.get("arms_out", 0)), cycle=MOC.get("cycle"), tpose_ref=bool(MOC.get("tpose_ref", True)),
                       hand_pose=str(MOC.get("hand_pose", "relaxed")), hand_seed=json.dumps(H, sort_keys=True),
                       finger_close=MOC.get("finger_close"))
+if MOC.get("blink"):  # opt-in for single shots ({"blink": true} or {"blink": {"first_s": 1.0}})
+    bo = MOC["blink"] if isinstance(MOC["blink"], dict) else {}
+    REP["blinks"] = human.add_blinks(rig, NF, FPS, seed=7, first_s=bo.get("first_s"))
 rig.rotation_euler = (0, 0, math.radians(float(MOC.get("heading", 0))))
 rig.location = Vector(MOC.get("offset", [0, 0, 0]))
 
