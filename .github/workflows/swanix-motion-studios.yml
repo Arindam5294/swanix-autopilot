@@ -416,6 +416,14 @@ jobs:
         merge-multiple: true
     - name: Stitch (concat + upscale/RIFE + music + mux)
       run: python motionstudio/cinema_run.py --stage finish
+    - name: Polish (FX layer + film grade + title / end cards)
+      if: fromJSON(needs.route.outputs.cfg).polish != 'false'
+      env:
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+        IN_BRIEF: ${{ fromJSON(needs.route.outputs.cfg).brief }}
+      run: |
+        pip install -q pillow
+        python3 motionstudio/polish.py --video motionstudio/out/cinema/motion-cinema.mp4 --title "$MS_TITLE" --mood "$IN_BRIEF"
     - name: Upload the MP4 + shot list + credits
       if: always()
       uses: actions/upload-artifact@v4
@@ -1034,6 +1042,9 @@ jobs:
         sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
         python3 -m pip install -q pillow edge-tts
         python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage encode --quality "${{ fromJSON(needs.route.outputs.cfg).quality }}" --frames_dir /tmp/frames
+    - name: Polish (FX layer + film grade + title / end cards)
+      if: fromJSON(needs.route.outputs.cfg).polish != 'false'
+      run: python3 motionstudio/polish.py --dir motionstudio/out/spec --spec /tmp/in/spec.json
     - uses: actions/upload-artifact@v4
       if: always()
       with:
