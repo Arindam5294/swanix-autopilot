@@ -7,11 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       tool:
-        description: Tool (auto picks from the prompt)
+        description: 'Tool (auto picks from the prompt; director = simple prompt -> director script -> video)'
         type: choice
         default: auto
         options:
         - auto
+        - director
         - studio
         - cinema
         - fx
@@ -39,13 +40,14 @@ on:
         - fx
         - blender
       style:
-        description: cinema character style
+        description: 'Character style (cinema / director): blocky | cartoon | papercraft | human (realistic people)'
         type: choice
         default: blocky
         options:
         - blocky
         - cartoon
         - papercraft
+        - human
       aspect:
         description: 'Aspect ratio (cinema: 9:16 / 16:9)'
         type: choice
