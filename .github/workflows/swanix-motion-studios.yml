@@ -7,11 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       tool:
-        description: 'What to make: movie-human / movie-blocky / movie-cartoon (story -> animated film), explainer, brand-explainer, or auto'
+        description: 'What to make: movie-ai (best, realistic AI film - needs Gemini billing), movie-human / movie-blocky / movie-cartoon, explainer, brand-explainer, or auto'
         type: choice
         default: auto
         options:
         - auto
+        - movie-ai
         - movie-human
         - movie-blocky
         - movie-cartoon
@@ -26,6 +27,7 @@ on:
         - human-director
         - human-spec
         - human-inspect
+        - ai-film
       prompt:
         description: 'Your idea: a story, a topic, or a brand + what it does (any language). JSON briefs work too'
         required: true
@@ -926,6 +928,59 @@ jobs:
     needs:
     - route
     name: human-director · director
+  ai-film:
+    name: ai-film · generate + edit
+    needs:
+    - route
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'ai-film' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: '1'
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: System + Python packages
+      run: |
+        sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+        python -m pip install -q edge-tts pillow
+    - name: Director -> AI shots -> voice + music -> film
+      env:
+        IN_PROMPT: ${{ fromJSON(needs.route.outputs.cfg).prompt }}
+        IN_ASPECT: ${{ fromJSON(needs.route.outputs.cfg).aspect }}
+        IN_DUR: ${{ fromJSON(needs.route.outputs.cfg).duration }}
+        IN_VOICE: ${{ fromJSON(needs.route.outputs.cfg).voice }}
+        IN_MUSIC: ${{ fromJSON(needs.route.outputs.cfg).music }}
+      run: |
+        python motionstudio/ai_film.py --prompt "$IN_PROMPT" --aspect "$IN_ASPECT" --duration "$IN_DUR" --voice "$IN_VOICE" --music "$IN_MUSIC"
+        cat motionstudio/out/ai_film/script.md >> "$GITHUB_STEP_SUMMARY" || true
+    - name: Polish (FX layer + film grade + title / end cards)
+      if: fromJSON(needs.route.outputs.cfg).polish != 'false'
+      env:
+        IN_PROMPT: ${{ fromJSON(needs.route.outputs.cfg).prompt }}
+      run: python3 motionstudio/polish.py --dir motionstudio/out/ai_film --spec motionstudio/out/ai_film/shots.json --mood "$IN_PROMPT"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: ai-film-${{ github.run_id }}
+        path: motionstudio/out/ai_film/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool ai-film --dir motionstudio/out/ai_film
   hspec-plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
