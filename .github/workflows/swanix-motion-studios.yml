@@ -31,11 +31,12 @@ on:
         required: true
         default: How black holes bend time, in 30 seconds
       engine:
-        description: 'studio: auto|remotion|manim|motion-canvas|threejs|hyperframes|montage|veo · fx: auto|fx|blender'
+        description: 'Studio look. auto = mix (all engines together, best one per scene). Pick one only to force a single engine'
         type: choice
         default: auto
         options:
         - auto
+        - mix
         - remotion
         - manim
         - motion-canvas
@@ -185,7 +186,7 @@ jobs:
       run: |
         sudo apt-get update -qq
         sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core
-        if [ "$IN_ENGINE" = "manim" ] || [ "$IN_ENGINE" = "auto" ]; then
+        if [ "$IN_ENGINE" = "manim" ] || [ "$IN_ENGINE" = "auto" ] || [ "$IN_ENGINE" = "mix" ]; then
           sudo apt-get install -y -qq libcairo2-dev libpango1.0-dev pkg-config
         fi
     - name: Python packages (CPU torch first, so nothing pulls CUDA wheels)
@@ -199,7 +200,7 @@ jobs:
         if [ "$IN_CAPTIONS" = "true" ]; then
           pip install -q -r motionstudio/requirements-asr.txt || echo "::warning::WhisperX unavailable; captions use faster-whisper"
         fi
-        if [ "$IN_ENGINE" = "manim" ] || [ "$IN_ENGINE" = "auto" ]; then
+        if [ "$IN_ENGINE" = "manim" ] || [ "$IN_ENGINE" = "auto" ] || [ "$IN_ENGINE" = "mix" ]; then
           pip install -q manim==0.22.1 || echo "::warning::manim install failed; the manim engine falls back to Remotion"
         fi
     - name: Node packages (Remotion, GSAP, anime.js, pixi.js, rough.js, three.js)
