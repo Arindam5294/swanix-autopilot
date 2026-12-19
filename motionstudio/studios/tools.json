@@ -3,6 +3,25 @@
   "version": "1.0",
   "about": "One front door for every Motion Studio tool. Pick a tool (or auto), type a prompt, get a finished video in Telegram.",
   "tools": {
+    "director": {
+      "title": "Director: simple prompt -> director script -> video",
+      "makes": "video",
+      "workflow": "swanix-motion-studios.yml",
+      "best_for": "type one simple idea; the director writes the shot-by-shot script, then Cinema (blocky / cartoon / papercraft) or the human renderer (human) makes the video",
+      "options": {
+        "style": [
+          "blocky",
+          "cartoon",
+          "papercraft",
+          "human"
+        ],
+        "aspect": [
+          "9:16",
+          "16:9"
+        ]
+      },
+      "keywords": []
+    },
     "studio": {
       "title": "Studio: prompt -> explainer / short",
       "makes": "video",
@@ -63,7 +82,8 @@
         "style": [
           "blocky",
           "cartoon",
-          "papercraft"
+          "papercraft",
+          "human"
         ],
         "voice": [
           "edge-tts",
