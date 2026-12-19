@@ -1,0 +1,626 @@
+"""Realistic MakeHuman human + CMU mocap retarget for the Blender engine (runs inside Blender).
+
+Opt-in only (used by human_shot.py / the "Motion Human" workflow); the stylised hero in character.py is unchanged.
+
+Assets (fetched at run time by human_setup.py, never vendored):
+  * MakeHuman base mesh, macro targets, default skeleton + weights          CC0 1.0
+  * MakeHuman system assets: skin, eyes, eyebrows, eyelashes, hair, clothes CC0 1.0
+  * CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne    free for research and commercial use
+No MakeHuman/MPFB code (AGPL) is copied or imported: the .obj/.mhclo/.mhw/.mhskel/.target readers below are our own.
+
+    rig, meshes = build(spec, assets)
+    retarget(rig, bvh_path, start_s, seconds, fps)   -> per-frame root positions
+"""
+import json, math, os
+
+import bpy
+import bmesh
+from mathutils import Matrix, Quaternion, Vector
+
+S = 0.1  # MakeHuman units are decimetres
+
+
+# ---------------------------------------------------------------- readers (MakeHuman file formats, CC0 data)
+def read_obj(path, group=None):
+    """-> verts, faces [[vi..]], face_uvs [[(u,v)..]]; group=None keeps every face."""
+    V, VT, F, FT = [], [], [], []
+    g = None
+    for line in open(path, encoding="utf-8", errors="replace"):
+        if line.startswith("v "):
+            V.append([float(x) for x in line.split()[1:4]])
+        elif line.startswith("vt "):
+            VT.append([float(x) for x in line.split()[1:3]])
+        elif line.startswith("g "):
+            g = line.split()[1] if len(line.split()) > 1 else None
+        elif line.startswith("f ") and (group is None or g == group):
+            vi, ti = [], []
+            for t in line.split()[1:]:
+                p = t.split("/")
+                vi.append(int(p[0]) - 1)
+                ti.append(int(p[1]) - 1 if len(p) > 1 and p[1] else -1)
+            F.append(vi); FT.append(ti)
+    uvs = [[tuple(VT[t]) if t >= 0 and VT else (0.0, 0.0) for t in ft] for ft in FT]
+    return V, F, uvs
+
+
+def add_target(V, path, w):
+    if not w or not os.path.exists(path):
+        return
+    for line in open(path):
+        if line[:1].isdigit():
+            p = line.split(); i = int(p[0])
+            V[i][0] += w * float(p[1]); V[i][1] += w * float(p[2]); V[i][2] += w * float(p[3])
+
+
+def read_mhclo(path):
+    """MakeHuman proxy/clothes fitting file -> dict(obj, material, refs, scales, delete)."""
+    d = {"refs": [], "scales": {}, "delete": set(), "material": None, "obj": None, "z_depth": 50}
+    mode = None
+    for raw in open(path, encoding="utf-8", errors="replace"):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        p = line.split()
+        k = p[0]
+        if k == "verts":
+            mode = "verts"; continue
+        if k == "delete_verts":
+            mode = "delete"; continue
+        if k in ("x_scale", "y_scale", "z_scale"):
+            d["scales"][k[0]] = (int(p[1]), int(p[2]), float(p[3])); mode = None; continue
+        if k == "obj_file":
+            d["obj"] = p[1]; continue
+        if k == "material":
+            d["material"] = p[1]; continue
+        if k == "z_depth":
+            d["z_depth"] = int(p[1]); continue
+        if mode == "verts" and p[0].lstrip("-").replace(".", "", 1).isdigit():
+            if len(p) >= 9:
+                d["refs"].append(([int(x) for x in p[:3]], [float(x) for x in p[3:6]], [float(x) for x in p[6:9]]))
+                continue
+            if len(p) == 1:
+                d["refs"].append(([int(p[0])], [1.0], [0.0, 0.0, 0.0])); continue
+        if mode == "delete":
+            toks = line.replace("-", " - ").split(); i = 0
+            while i < len(toks):
+                if i + 2 < len(toks) and toks[i + 1] == "-":
+                    d["delete"].update(range(int(toks[i]), int(toks[i + 2]) + 1)); i += 3
+                else:
+                    d["delete"].add(int(toks[i])); i += 1
+            continue
+        mode = None if k.isalpha() else mode
+    return d
+
+
+def read_mhmat(path):
+    m = {}
+    for raw in open(path, encoding="utf-8", errors="replace"):
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            p = line.split(None, 1)
+            m[p[0]] = p[1] if len(p) > 1 else ""
+    return m
+
+
+def licence_ok(path):
+    """Every MakeHuman file we load must state CC0 in its header (or 'license' field for JSON)."""
+    if path.endswith((".mhskel", ".mhw")):
+        return "CC0" in str(json.load(open(path)).get("license", ""))
+    return "CC0" in open(path, "rb").read(4000).decode("utf-8", "replace")
+
+
+# ---------------------------------------------------------------- materials
+def _img(path, non_color=False):
+    im = bpy.data.images.load(path, check_existing=True)
+    if non_color:
+        im.colorspace_settings.name = "Non-Color"
+    return im
+
+
+def _tex(nt, path, non_color=False, alpha=False):
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = _img(path, non_color)
+    t.interpolation = "Cubic" if not non_color else "Linear"
+    if alpha:
+        t.image.alpha_mode = "STRAIGHT"
+    return t
+
+
+def skin_material(diffuse, tone=(1.0, 1.0, 1.0)):
+    """Principled skin: MakeHuman diffuse texture, random-walk subsurface, micro pore bump, sheen-free."""
+    m = bpy.data.materials.new("skin"); m.use_nodes = True
+    nt = m.node_tree; N, L = nt.nodes, nt.links
+    b = N["Principled BSDF"]
+    t = _tex(nt, diffuse)
+    mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs["Factor"].default_value = 1.0
+    L.new(t.outputs["Color"], mix.inputs[6]); mix.inputs[7].default_value = (*tone, 1)
+    L.new(mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.48
+    if "Subsurface Weight" in b.inputs:
+        b.inputs["Subsurface Weight"].default_value = 0.55
+        b.inputs["Subsurface Radius"].default_value = (1.0, 0.35, 0.18)
+        b.inputs["Subsurface Scale"].default_value = 0.012
+        b.subsurface_method = "RANDOM_WALK_SKIN" if hasattr(b, "subsurface_method") else None
+    if "Specular IOR Level" in b.inputs:
+        b.inputs["Specular IOR Level"].default_value = 0.42
+    # pores / micro detail: tiny noise bump + roughness breakup
+    tc = N.new("ShaderNodeTexCoord")
+    nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 900.0; nz.inputs["Detail"].default_value = 4.0
+    L.new(tc.outputs["Object"], nz.inputs["Vector"])
+    bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.08; bump.inputs["Distance"].default_value = 0.0004
+    L.new(nz.outputs["Fac"], bump.inputs["Height"]); L.new(bump.outputs[0], b.inputs["Normal"])
+    rr = N.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.40; rr.inputs["To Max"].default_value = 0.56
+    nz2 = N.new("ShaderNodeTexNoise"); nz2.inputs["Scale"].default_value = 60.0
+    L.new(tc.outputs["Object"], nz2.inputs["Vector"]); L.new(nz2.outputs["Fac"], rr.inputs["Value"]); L.new(rr.outputs[0], b.inputs["Roughness"])
+    return m
+
+
+def cloth_material(name, mat, folder, rough=0.8, sheen=0.3):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; N, L = nt.nodes, nt.links; b = N["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    if "Sheen Weight" in b.inputs:
+        b.inputs["Sheen Weight"].default_value = sheen
+    if "Specular IOR Level" in b.inputs:
+        b.inputs["Specular IOR Level"].default_value = 0.3
+    dif = mat.get("diffuseTexture")
+    col = None
+    if dif and os.path.exists(os.path.join(folder, os.path.basename(dif))):
+        t = _tex(nt, os.path.join(folder, os.path.basename(dif))); col = t.outputs["Color"]
+    ao = mat.get("aomapTexture")
+    if col is not None and ao and os.path.exists(os.path.join(folder, os.path.basename(ao))):
+        a = _tex(nt, os.path.join(folder, os.path.basename(ao)), non_color=True)
+        mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs["Factor"].default_value = 0.8
+        L.new(col, mix.inputs[6]); L.new(a.outputs["Color"], mix.inputs[7]); col = mix.outputs[2]
+    if col is not None:
+        L.new(col, b.inputs["Base Color"])
+    nm = mat.get("normalmapTexture")
+    if nm and os.path.exists(os.path.join(folder, os.path.basename(nm))):
+        n = _tex(nt, os.path.join(folder, os.path.basename(nm)), non_color=True)
+        nmap = N.new("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 0.8
+        L.new(n.outputs["Color"], nmap.inputs["Color"]); L.new(nmap.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def alpha_material(name, tex_path, base=None, rough=0.45, coat=0.0, aniso=0.0, darken=1.0):
+    """Cards (hair, eyebrows, lashes): texture colour + its alpha; Cycles traces the transparency."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; N, L = nt.nodes, nt.links; b = N["Principled BSDF"]
+    t = _tex(nt, tex_path, alpha=True)
+    if base is not None:
+        b.inputs["Base Color"].default_value = (*base, 1)
+        mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs["Factor"].default_value = 1.0
+        L.new(t.outputs["Color"], mix.inputs[6]); mix.inputs[7].default_value = (*base, 1); L.new(mix.outputs[2], b.inputs["Base Color"])
+    else:
+        mul = N.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
+        L.new(t.outputs["Color"], mul.inputs[6]); mul.inputs[7].default_value = (darken, darken, darken, 1)
+        L.new(mul.outputs[2], b.inputs["Base Color"])
+    L.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    b.inputs["Roughness"].default_value = rough
+    if aniso and "Anisotropic" in b.inputs:
+        b.inputs["Anisotropic"].default_value = aniso
+    if coat and "Coat Weight" in b.inputs:
+        b.inputs["Coat Weight"].default_value = coat
+    m.blend_method = "HASHED" if hasattr(m, "blend_method") else None
+    return m
+
+
+def eye_material(tex_path):
+    m = bpy.data.materials.new("eyes"); m.use_nodes = True
+    nt = m.node_tree; N, L = nt.nodes, nt.links; b = N["Principled BSDF"]
+    t = _tex(nt, tex_path); L.new(t.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.35
+    if "Coat Weight" in b.inputs:
+        b.inputs["Coat Weight"].default_value = 1.0; b.inputs["Coat Roughness"].default_value = 0.02
+    if "Subsurface Weight" in b.inputs:
+        b.inputs["Subsurface Weight"].default_value = 0.15; b.inputs["Subsurface Scale"].default_value = 0.003
+    return m
+
+
+# ---------------------------------------------------------------- build
+def _mesh(name, verts, faces, uvs, mat=None, smooth=True):
+    me = bpy.data.meshes.new(name + "_mesh")
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    if uvs:
+        uvl = me.uv_layers.new(name="UVMap")
+        k = 0
+        for poly, fuv in zip(me.polygons, uvs):
+            for li, uv in zip(poly.loop_indices, fuv):
+                uvl.data[li].uv = uv
+            k += 1
+    me.update()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    if mat:
+        me.materials.append(mat)
+    return ob
+
+
+def _weights_groups(ob, vweights):
+    """vweights: list per vertex of {bone: w}."""
+    groups = {}
+    for vi, wd in enumerate(vweights):
+        for bn, w in wd.items():
+            if w < 1e-4:
+                continue
+            if bn not in groups:
+                groups[bn] = ob.vertex_groups.new(name=bn)
+            groups[bn].add([vi], w, "REPLACE")
+
+
+def build(spec, A, name="human"):
+    """spec: {"body": "male", "skin": "young_caucasian_male2", "tone": [r,g,b], "hair": "short02", "eyes": "brown",
+              "clothes": ["male_casualsuit06", "shoes05"], "muscle": 0.3}
+    A: asset paths from human_setup.py {"makehuman": dir, "system": dir}."""
+    mh, sysd = A["makehuman"], A["system"]
+    REPORT = {"assets": []}
+    V, F, FUV = read_obj(os.path.join(mh, "base.obj"), group="body")
+    g = "female" if spec.get("body", "male") == "female" else "male"
+    add_target(V, os.path.join(mh, f"caucasian-{g}-young.target"), 1.0)
+    mus = float(spec.get("muscle", 0.3))
+    add_target(V, os.path.join(mh, f"universal-{g}-young-maxmuscle-minweight.target"), mus)
+    skel = json.load(open(os.path.join(mh, "default.mhskel")))
+    mhw = json.load(open(os.path.join(mh, "default_weights.mhw")))["weights"]
+    for p in ("default.mhskel", "default_weights.mhw", "base.obj"):
+        assert licence_ok(os.path.join(mh, p)), p + " is not CC0"
+    used = sorted({i for f in F for i in f})
+    zmin = min(V[i][1] for i in used)
+    to_b = lambda v: (v[0] * S, -v[2] * S, (v[1] - zmin) * S)
+    VB = [to_b(v) for v in V]
+    vw = [dict() for _ in V]
+    for bn, lst in mhw.items():
+        for i, w in lst:
+            vw[i][bn] = vw[i].get(bn, 0.0) + w
+
+    # ---- proxies (fitted on the shaped base mesh, weights interpolated from the body like MakeHuman does)
+    proxies = []
+    delete = set()
+
+    def fit(kind, item, mat_fn):
+        folder = os.path.join(sysd, kind, item)
+        clo = [f for f in os.listdir(folder) if f.endswith(".mhclo")][0]
+        cp = os.path.join(folder, clo)
+        if not licence_ok(cp):
+            raise RuntimeError(f"{kind}/{item} does not declare CC0")
+        d = read_mhclo(cp)
+        pv, pf, puv = read_obj(os.path.join(folder, d["obj"]))
+        sc = {}
+        for ax, idx in (("x", 0), ("y", 1), ("z", 2)):
+            if ax in d["scales"]:
+                a, b, den = d["scales"][ax]; sc[idx] = abs(V[a][idx] - V[b][idx]) / den
+            else:
+                sc[idx] = 1.0
+        out, ow = [], []
+        for refs, ws, off in d["refs"]:
+            p = [sum(w * V[r][k] for r, w in zip(refs, ws)) + off[k] * sc[k] for k in range(3)]
+            out.append(to_b(p))
+            wd = {}
+            for r, w in zip(refs, ws):
+                for bn, x in vw[r].items():
+                    wd[bn] = wd.get(bn, 0.0) + w * x
+            ow.append(wd)
+        n = min(len(out), len(pv))
+        pf = [f for f in pf if max(f) < n]
+        mat = read_mhmat(os.path.join(folder, d["material"])) if d["material"] and os.path.exists(os.path.join(folder, d["material"])) else {}
+        ob = _mesh(f"{name}_{item}", out[:n], pf, puv[:len(pf)], mat_fn(folder, mat))
+        _weights_groups(ob, ow[:n])
+        delete.update(d["delete"])
+        REPORT["assets"].append(f"{kind}/{item} (MakeHuman system assets, CC0 1.0)")
+        proxies.append(ob)
+        return ob
+
+    for item in spec.get("clothes", []):
+        kind = "clothes"
+        fit(kind, item, lambda folder, mat, item=item: cloth_material(item, mat, folder,
+                                                                       rough=0.55 if item.startswith("shoes") else 0.85,
+                                                                       sheen=0.0 if item.startswith("shoes") else 0.35))
+        if item.startswith("shoes"):  # hide the feet inside the shoes (no poke-through)
+            for i, wd in enumerate(vw):
+                fw = sum(w for bn, w in wd.items() if bn.startswith(("foot", "toe")))
+                if fw > 0.5:
+                    delete.add(i)
+    if spec.get("hair"):
+        hair_tone = spec.get("hair_tone", 0.55)
+        fit("hair", spec["hair"], lambda folder, mat: alpha_material("hair", os.path.join(folder, os.path.basename(mat.get("diffuseTexture", spec["hair"] + "_diffuse.png"))),
+                                                                       rough=0.6, aniso=0.3, darken=hair_tone))
+    for kind, item in (("eyebrows", spec.get("eyebrows", "eyebrow001")), ("eyelashes", spec.get("eyelashes", "eyelashes01"))):
+        if item:
+            fit(kind, item, lambda folder, mat: alpha_material(kind, os.path.join(folder, os.path.basename(mat.get("diffuseTexture", item + ".png"))),
+                                                               rough=0.6, darken=0.7))
+    eye_col = spec.get("eyes", "brown")
+    fit("eyes", "high-poly", lambda folder, mat: eye_material(os.path.join(sysd, "eyes", "materials", f"{eye_col}_eye.png")))
+
+    # ---- body
+    keepF, keepUV = [], []
+    for f, uv in zip(F, FUV):
+        if not any(i in delete for i in f):
+            keepF.append(f); keepUV.append(uv)
+    skin_dir = os.path.join(sysd, "skins", spec.get("skin", "young_caucasian_male2"))
+    skin_mat = read_mhmat([os.path.join(skin_dir, f) for f in os.listdir(skin_dir) if f.endswith(".mhmat")][0])
+    assert licence_ok([os.path.join(skin_dir, f) for f in os.listdir(skin_dir) if f.endswith(".mhmat")][0])
+    REPORT["assets"].append(f"skins/{spec.get('skin', 'young_caucasian_male2')} (MakeHuman system assets, CC0 1.0)")
+    body = _mesh(name, VB, keepF, keepUV, skin_material(os.path.join(skin_dir, os.path.basename(skin_mat["diffuseTexture"])),
+                                                          tuple(spec.get("tone", (1.0, 1.0, 1.0)))))
+    _weights_groups(body, vw)
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(body.data); bm.free()
+
+    # ---- rig from the CC0 default skeleton
+    def joint(nm):
+        ids = skel["joints"][nm]
+        p = [sum(V[i][k] for i in ids) / len(ids) for k in range(3)]
+        return Vector(to_b(p))
+    arm = bpy.data.armatures.new(name + "_rig"); rig = bpy.data.objects.new(name + "_rig", arm)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")
+    for bn, b in skel["bones"].items():
+        eb = arm.edit_bones.new(bn)
+        eb.head = joint(b["head"]); eb.tail = joint(b["tail"])
+        if (eb.tail - eb.head).length < 1e-3:
+            eb.tail = eb.head + Vector((0, 0, 0.01))
+    for bn, b in skel["bones"].items():
+        if b.get("parent"):
+            arm.edit_bones[bn].parent = arm.edit_bones[b["parent"]]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    meshes = [body] + proxies
+    for ob in meshes:
+        ob.parent = rig
+        mod = ob.modifiers.new("rig", "ARMATURE"); mod.object = rig; mod.use_deform_preserve_volume = True
+    sub = body.modifiers.new("smooth", "SUBSURF"); sub.levels = 0; sub.render_levels = int(spec.get("subdiv", 1))
+    for ob in proxies:
+        if "casualsuit" in ob.name or "suit" in ob.name:
+            s2 = ob.modifiers.new("smooth", "SUBSURF"); s2.levels = 0; s2.render_levels = 1
+    rig["report"] = json.dumps(REPORT)
+    return rig, meshes, REPORT
+
+
+# ---------------------------------------------------------------- CMU BVH -> MakeHuman default rig
+def parse_bvh(path):
+    toks = open(path).read().split(); i = 0
+    J, stack = [], []
+    while True:
+        t = toks[i]
+        if t in ("ROOT", "JOINT"):
+            J.append({"name": toks[i + 1], "parent": stack[-1] if stack else -1, "ch": []}); i += 2
+        elif t == "End":
+            J.append({"name": "_end_" + J[stack[-1]]["name"], "parent": stack[-1], "ch": []}); i += 2
+        elif t == "{":
+            stack.append(len(J) - 1); i += 1
+        elif t == "}":
+            stack.pop(); i += 1
+        elif t == "OFFSET":
+            J[stack[-1]]["off"] = Vector([float(x) for x in toks[i + 1:i + 4]]); i += 4
+        elif t == "CHANNELS":
+            n = int(toks[i + 1]); J[stack[-1]]["ch"] = toks[i + 2:i + 2 + n]; i += 2 + n
+        elif t == "MOTION":
+            break
+        else:
+            i += 1
+    nf = int(toks[i + 2]); ft = float(toks[i + 5]); vals = toks[i + 6:]
+    nch = sum(len(j["ch"]) for j in J)
+    rows = [[float(x) for x in vals[k * nch:(k + 1) * nch]] for k in range(nf)]
+    return J, ft, rows
+
+
+C = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))  # BVH Y-up, faces +Z  ->  Blender Z-up, faces -Y
+CT = C.transposed()
+
+
+def bvh_fk(J, row):
+    """world rotations (Blender space, 3x3) and positions (Blender space, BVH units)."""
+    R, P = [None] * len(J), [None] * len(J); k = 0
+    for j, jt in enumerate(J):
+        loc = jt["off"].copy(); r = Matrix.Identity(3)
+        for c in jt["ch"]:
+            v = row[k] if row is not None else 0.0; k += 1
+            if c.endswith("position"):
+                if row is not None:
+                    loc["XYZ".index(c[0])] = v
+            else:
+                r = r @ Matrix.Rotation(math.radians(v), 3, c[0])
+        if jt["parent"] < 0:
+            R[j], P[j] = r, loc
+        else:
+            p = jt["parent"]; P[j] = P[p] + R[p] @ loc; R[j] = R[p] @ r
+    return [C @ r @ CT for r in R], [C @ p for p in P]
+
+
+# target bone <- (source joint, source child used for the rest direction or None = no swing alignment)
+MAP = {"root": ("Hips", None), "spine05": ("LowerBack", None), "spine04": ("LowerBack", None),
+       "spine03": ("Spine", None), "spine02": ("Spine", None), "spine01": ("Spine1", None),
+       "neck01": ("Neck", None), "neck02": ("Neck1", None), "neck03": ("Neck1", None), "head": ("Head", None)}
+for s, side in (("L", "Left"), ("R", "Right")):
+    MAP.update({
+        f"pelvis.{s}": (f"{s[0]}HipJoint", None),
+        f"upperleg01.{s}": (f"{side}UpLeg", f"{side}Leg"), f"lowerleg01.{s}": (f"{side}Leg", f"{side}Foot"),
+        f"foot.{s}": (f"{side}Foot", f"{side}ToeBase"),
+        f"clavicle.{s}": (f"{side}Shoulder", None), f"shoulder01.{s}": (f"{side}Shoulder", None),
+        f"upperarm01.{s}": (f"{side}Arm", f"{side}ForeArm"), f"lowerarm01.{s}": (f"{side}ForeArm", f"{side}Hand"),
+    })
+# wrist.L/R are deliberately NOT driven by the mocap: CMU hand orientation comes from very few markers and reads as
+# bent-back "jazz hands" on a skinned hand. The hand follows the forearm (incl. its twist) in MakeHuman's relaxed rest.
+# twist helpers: (upper, helper, lower): half the lower joint's twist moves onto the helper (no candy-wrapping)
+TWIST = [(f"{a}.{s}", f"{b}.{s}", f"{c}.{s}") for s in "LR" for a, b, c in
+         (("upperarm01", "upperarm02", "lowerarm01"), ("lowerarm01", "lowerarm02", "wrist"),
+          ("upperleg01", "upperleg02", "lowerleg01"), ("lowerleg01", "lowerleg02", "foot"))]
+
+
+def _swing(a, b):
+    return a.normalized().rotation_difference(b.normalized()).to_matrix()
+
+
+def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0):
+    J, ft, rows = parse_bvh(bvh_path)
+    idx = {j["name"]: i for i, j in enumerate(J)}
+    R0, P0 = bvh_fk(J, None)
+    bones = rig.data.bones
+    Rrest = {b.name: b.matrix_local.to_3x3() for b in bones}
+    # reference: each mapped target bone, swung so it points like the source bone in the source zero pose
+    Rref = {}
+    for tb, (sj, child) in MAP.items():
+        if tb not in bones:
+            continue
+        if child:
+            dT = bones[tb].tail_local - bones[tb].head_local
+            dS = P0[idx[child]] - P0[idx[sj]]
+            Rref[tb] = _swing(dT, dS) @ Rrest[tb]
+        else:
+            Rref[tb] = Rrest[tb]
+    # finger relaxed curl axes (rest space): bend each finger toward its palm
+    curl = {}
+    for s in "LR":
+        if f"finger2-1.{s}" in bones and f"finger5-1.{s}" in bones:
+            lat = bones[f"finger2-1.{s}"].head_local - bones[f"finger5-1.{s}"].head_local
+            fwd = bones[f"finger3-1.{s}"].tail_local - bones[f"finger3-1.{s}"].head_local
+            pn = fwd.cross(lat).normalized()
+            if pn.z > 0:
+                pn = -pn  # palms face down/in in MakeHuman's rest pose
+            for b in bones:
+                if b.name.startswith("finger") and b.name.endswith("." + s) and not b.name.startswith("finger1"):
+                    d = (b.tail_local - b.head_local).normalized()
+                    ax_world = d.cross(pn).normalized()
+                    j = int(b.name.split("-")[1][0])
+                    curl[b.name] = (Rrest[b.name].inverted() @ ax_world, -math.radians(finger_curl * (0.8 + 0.35 * (j - 1))))
+    hip = idx["Hips"]
+    k_scale = (bones["root"].head_local.z) / (P0[hip].z - min(p.z for p in P0))
+    src_fps = 1.0 / ft
+    n = int(round(seconds * fps))
+    order = [b.name for b in bones if b.parent is None]
+    i = 0
+    while i < len(order):
+        order += [c.name for c in bones[order[i]].children]; i += 1
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="POSE")
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    prevq = {}
+    root_path = []
+    first = None
+    twist_of = {h: (u, l) for u, h, l in TWIST}
+    for f in range(n + 2):  # one extra frame either side for motion blur
+        st = start_s + (f - 1) / fps
+        x = st * src_fps
+        a = max(1, min(len(rows) - 2, int(math.floor(x)))); w = x - math.floor(x)
+        row = [(1 - w) * u + w * v for u, v in zip(rows[a], rows[a + 1])]
+        Rs, Ps = bvh_fk(J, row)
+        W = {}
+        for tb in order:
+            pb = bones[tb]
+            if tb in Rref:
+                W[tb] = Rs[idx[MAP[tb][0]]] @ Rref[tb]
+            elif pb.parent:
+                W[tb] = W[pb.parent.name] @ (Rrest[pb.parent.name].inverted() @ Rrest[tb])
+            else:
+                W[tb] = Rrest[tb]
+        if look_up:  # small head/neck lift (CMU subjects often watch the floor); split over neck03 + head
+            lat = Rs[hip] @ Vector((1, 0, 0))
+            for tb, part in (("neck03", 0.4), ("head", 1.0)):
+                if tb in W:
+                    W[tb] = Matrix.Rotation(-math.radians(look_up * part), 3, lat) @ W[tb]
+        if arms_in:  # MakeHuman's chest is broader than the CMU actor's: bring the arms a little closer to the body
+            fwd = Rs[idx["Spine1"]] @ Vector((0, -1, 0))
+            for s_ in "LR":
+                u, l = f"upperarm01.{s_}", f"lowerarm01.{s_}"
+                if u not in W:
+                    continue
+                d = W[u] @ Vector((0, 1, 0))
+                best = None
+                for sg in (1, -1):
+                    Rm = Matrix.Rotation(sg * math.radians(arms_in), 3, fwd)
+                    side = abs((Rm @ d).dot(Rs[hip] @ Vector((1, 0, 0))))
+                    if best is None or side < best[0]:
+                        best = (side, Rm)
+                for tb in (u, l):
+                    W[tb] = best[1] @ W[tb]
+        # twist distribution on the helper bones
+        basis = {}
+        for u, h, l in TWIST:
+            if not all(b in W for b in (u, h, l)):
+                continue
+            Wh0 = W[u] @ (Rrest[u].inverted() @ Rrest[h])
+            Lq = (Rrest[l].inverted() @ Rrest[h] @ Wh0.inverted() @ W[l]).to_quaternion()
+            tw = Quaternion((Lq.w, 0.0, Lq.y, 0.0)).normalized()
+            ang = 2 * math.atan2(tw.y, tw.w)
+            Bh = Quaternion((0, 1, 0), ang * 0.5).to_matrix()
+            W[h] = Wh0 @ Bh
+            basis[h] = Bh
+        for tb in order:
+            pb = bones[tb]
+            p = pb.parent.name if pb.parent else None
+            if p is None:
+                M = Rrest[tb].inverted() @ W[tb]
+            elif tb in basis:
+                M = basis[tb]
+            elif tb in Rref:
+                M = Rrest[tb].inverted() @ Rrest[p] @ W[p].inverted() @ W[tb]
+            else:  # unmapped bones follow their parent (+ relaxed finger curl)
+                M = Matrix.Rotation(curl[tb][1], 3, curl[tb][0]) if tb in curl else Matrix.Identity(3)
+                W[tb] = W[p] @ (Rrest[p].inverted() @ Rrest[tb]) @ M
+            q = M.to_quaternion()
+            if tb in prevq and prevq[tb].dot(q) < 0:
+                q = -q
+            prevq[tb] = q
+            rp = rig.pose.bones[tb]
+            rp.rotation_quaternion = q
+            rp.keyframe_insert("rotation_quaternion", frame=f)
+        pos = Ps[hip] * k_scale
+        if first is None:
+            first = Vector((pos.x, pos.y, 0))
+        pos = pos - first
+        rp = rig.pose.bones["root"]
+        rp.location = Rrest["root"].inverted() @ (pos - bones["root"].head_local)
+        rp.keyframe_insert("location", frame=f)
+        root_path.append(pos.copy())
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return root_path
+
+
+# ---------------------------------------------------------------- foot locking (less foot sliding)
+def foot_lock(rig, frames, fps, speed=0.45, lift=0.05, ramp=2):
+    """Detect stance per foot from the retargeted FK (ankle slow + near its lowest height), hold the ankle's
+    horizontal position during each stance with a 2-bone IK (thigh + shin, incl. twist helpers) and blend in/out.
+    Returns per-side stance frame counts."""
+    sc = bpy.context.scene
+    ank = {s: [] for s in "LR"}
+    for f in range(0, frames + 2):
+        sc.frame_set(f)
+        for s in "LR":
+            ank[s].append((rig.matrix_world @ rig.pose.bones[f"foot.{s}"].head).copy())
+    out = {}
+    for s in "LR":
+        A = ank[s]; zmin = min(p.z for p in A)
+        st = []
+        for f in range(len(A)):
+            a, b = A[max(0, f - 1)], A[min(len(A) - 1, f + 1)]
+            v = math.hypot(b.x - a.x, b.y - a.y) / (2.0 / fps) if 0 < f < len(A) - 1 else 9
+            st.append(v < speed and A[f].z < zmin + lift)
+        runs, f = [], 0
+        while f < len(st):
+            if st[f]:
+                g = f
+                while g + 1 < len(st) and st[g + 1]:
+                    g += 1
+                if g - f >= 2:
+                    runs.append((f, g))
+                f = g + 1
+            else:
+                f += 1
+        tgt = bpy.data.objects.new(f"footlock.{s}", None); sc.collection.objects.link(tgt)
+        infl = [0.0] * len(A); loc = [p.copy() for p in A]
+        for a, b in runs:
+            hx = sum(A[k].x for k in range(a, b + 1)) / (b - a + 1)
+            hy = sum(A[k].y for k in range(a, b + 1)) / (b - a + 1)
+            for k in range(max(0, a - ramp), min(len(A), b + ramp + 1)):
+                w = 1.0 if a <= k <= b else max(0.0, 1.0 - (a - k if k < a else k - b) / (ramp + 1.0))
+                if w > infl[k]:
+                    infl[k] = w
+                    loc[k] = Vector((A[k].x + (hx - A[k].x) * w, A[k].y + (hy - A[k].y) * w, A[k].z))
+        pb = rig.pose.bones[f"lowerleg02.{s}"]
+        c = pb.constraints.new("IK"); c.target = tgt; c.chain_count = 4; c.use_tail = True
+        c.use_stretch = False
+        # IK aims the shin's tail (= ankle) at the target; keep the knee bending forward via the current pose
+        for k in range(len(A)):
+            tgt.location = loc[k]; tgt.keyframe_insert("location", frame=k)
+            c.influence = infl[k]; c.keyframe_insert("influence", frame=k)
+        out[s] = sum(1 for x in infl if x >= 1.0)
+    return out

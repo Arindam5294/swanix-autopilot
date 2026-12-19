@@ -1,0 +1,258 @@
+"""Opt-in realistic-human shot (runs inside Blender):  blender -b -P human_shot.py -- brief.json assets.json OUT_DIR [options]
+
+  --range A-B        frames to render (1-based, inclusive); default all
+  --stage cycles     cycles (final) | eevee (light/material preview) | workbench (layout/camera preview)
+  --scale 0.5        resolution scale for this run
+  --samples N        Cycles samples override
+  --still F --cam closeup-elbow|closeup-knee   one inspection still instead of the shot
+  --report out.json  write what was built (assets, licences, clip, settings)
+
+Frames are written as OUT_DIR/f_####.png. The stylised hero (character.py / scene.py) is untouched.
+"""
+import json, math, os, random, sys, time
+
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import human  # noqa: E402
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+BRIEF, ASSETS, OUT = argv[0], argv[1], argv[2]
+opt = {"--range": None, "--stage": "cycles", "--scale": None, "--samples": None, "--still": None, "--cam": None, "--report": None}
+i = 3
+while i < len(argv):
+    opt[argv[i]] = argv[i + 1]; i += 2
+B = json.load(open(BRIEF)); A = json.load(open(ASSETS))
+H = B.get("human", {}); MOC = B.get("mocap", {}); SET = B.get("set", {}); CAM = B.get("camera", {}); R = B.get("render", {})
+FPS = int(B.get("fps", 24)); SECS = float(B.get("seconds", 5.0)); NF = int(round(SECS * FPS))
+W, Hh = B.get("size", [1920, 1080])
+t0 = time.time()
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = NF
+
+# ---------------------------------------------------------------- human + mocap
+rig, meshes, REP = human.build(H, A)
+path = human.retarget(rig, A["bvh"], float(MOC.get("start", 1.5)), SECS, FPS, finger_curl=float(MOC.get("finger_curl", 18)), look_up=float(MOC.get("look_up", 0)), arms_in=float(MOC.get("arms_in", 0)))
+rig.rotation_euler = (0, 0, math.radians(float(MOC.get("heading", 0))))
+rig.location = Vector(MOC.get("offset", [0, 0, 0]))
+
+# ground the feet: lowest shoe/body point over the clip sits on the floor (10th percentile of per-frame minima)
+dg = bpy.context.evaluated_depsgraph_get()
+feet = [m for m in meshes if "shoes" in m.name] or [meshes[0]]
+mins, feet_xy = [], []
+for f in range(1, NF + 1, 2):
+    sc.frame_set(f); dg = bpy.context.evaluated_depsgraph_get()
+    zs = []
+    for m in feet:
+        e = m.evaluated_get(dg); mw = e.matrix_world
+        zs += [(mw @ v.co).z for v in e.data.vertices]
+    mins.append(min(zs))
+mins.sort()
+ground = mins[len(mins) // 10]
+rig.location.z -= ground
+REP["ground_fix_m"] = round(-ground, 4)
+
+REP["foot_lock"] = human.foot_lock(rig, NF, FPS) if MOC.get("foot_lock", True) else "off"
+
+# world-space hips path (for camera + lights)
+M = Matrix.Translation(rig.location) @ Euler(rig.rotation_euler).to_matrix().to_4x4()
+P = [M @ p for p in path]
+
+
+def hips(f):
+    return P[max(0, min(len(P) - 1, f))]
+
+
+# ---------------------------------------------------------------- set: cyclorama studio, concrete floor, HDRI fill
+world = bpy.data.worlds.new("world"); sc.world = world; world.use_nodes = True
+wn = world.node_tree.nodes; wl = world.node_tree.links
+env = wn.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(A["hdri"])
+bg = wn["Background"]; bg.inputs["Strength"].default_value = float(SET.get("hdri_strength", 0.35))
+wl.new(env.outputs["Color"], bg.inputs["Color"])
+mp = wn.new("ShaderNodeMapping"); tc = wn.new("ShaderNodeTexCoord"); wl.new(tc.outputs["Generated"], mp.inputs["Vector"]); wl.new(mp.outputs[0], env.inputs["Vector"])
+mp.inputs["Rotation"].default_value[2] = math.radians(float(SET.get("hdri_rotate", 40)))
+
+# cyclorama: floor that bends up into a back wall (one smooth surface, no horizon line)
+import bmesh  # noqa: E402
+bm = bmesh.new()
+pts = [(-40.0, 0.0)] + [(16.0 + 3.0 * math.sin(math.radians(90 * k / 12)), 3.0 - 3.0 * math.cos(math.radians(90 * k / 12))) for k in range(13)] + [(19.0, 12.0)]
+rows = []
+for xs in (-30.0, 30.0):
+    rows.append([bm.verts.new((xs, y, z)) for y, z in pts])
+for j in range(len(pts) - 1):
+    bm.faces.new((rows[0][j], rows[1][j], rows[1][j + 1], rows[0][j + 1]))
+me = bpy.data.meshes.new("cyc"); bm.to_mesh(me); bm.free()
+for p in me.polygons:
+    p.use_smooth = True
+cyc = bpy.data.objects.new("cyc", me); sc.collection.objects.link(cyc)
+cyc.rotation_euler.z = math.radians(float(SET.get("cyc_rotate", 0)))
+mat = bpy.data.materials.new("concrete"); mat.use_nodes = True
+N, L = mat.node_tree.nodes, mat.node_tree.links; bs = N["Principled BSDF"]
+tco = N.new("ShaderNodeTexCoord"); mpn = N.new("ShaderNodeMapping"); mpn.inputs["Scale"].default_value = (0.33, 0.33, 0.33)
+L.new(tco.outputs["Object"], mpn.inputs["Vector"])
+def ftex(key, nc=False):
+    t = N.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(A["floor"][key])
+    if nc:
+        t.image.colorspace_settings.name = "Non-Color"
+    t.projection = "BOX"; t.projection_blend = 0.3
+    L.new(mpn.outputs[0], t.inputs["Vector"]); return t
+d = ftex("diff"); r = ftex("rough", True); n = ftex("nor_gl", True)
+tint = N.new("ShaderNodeMix"); tint.data_type = "RGBA"; tint.blend_type = "MULTIPLY"; tint.inputs["Factor"].default_value = 1.0
+L.new(d.outputs["Color"], tint.inputs[6]); tint.inputs[7].default_value = (*SET.get("floor_tint", [0.55, 0.55, 0.57]), 1)
+L.new(tint.outputs[2], bs.inputs["Base Color"])
+rr = N.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.35; rr.inputs["To Max"].default_value = 0.85
+L.new(r.outputs["Color"], rr.inputs["Value"]); L.new(rr.outputs[0], bs.inputs["Roughness"])
+nm = N.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 0.6; L.new(n.outputs["Color"], nm.inputs["Color"]); L.new(nm.outputs[0], bs.inputs["Normal"])
+me.materials.append(mat)
+
+# ---------------------------------------------------------------- 3-point lighting following the subject (smoothed)
+mid = sum((hips(f) for f in range(NF)), Vector()) / NF
+follow = bpy.data.objects.new("follow", None); sc.collection.objects.link(follow)
+for f in range(0, NF + 2):
+    a = sum((hips(g) for g in range(max(0, f - 12), min(len(P), f + 13))), Vector()) / len(range(max(0, f - 12), min(len(P), f + 13)))
+    follow.location = (a.x, a.y, 0); follow.keyframe_insert("location", frame=f)
+
+
+def area(name, loc, energy, size, color, target_z=1.2):
+    ld = bpy.data.lights.new(name, "AREA"); ld.energy = energy; ld.size = size; ld.color = color
+    ld.shape = "DISK" if size < 1.5 else "RECTANGLE"
+    if ld.shape == "RECTANGLE":
+        ld.size_y = size * 1.4
+    ob = bpy.data.objects.new(name, ld); sc.collection.objects.link(ob); ob.parent = follow
+    ob.location = loc
+    tgt = bpy.data.objects.new(name + "_t", None); sc.collection.objects.link(tgt); tgt.parent = follow; tgt.location = (0, 0, target_z)
+    c = ob.constraints.new("TRACK_TO"); c.target = tgt; c.track_axis = "TRACK_NEGATIVE_Z"; c.up_axis = "UP_Y"
+    return ob
+
+
+LS = float(R.get("light_scale", 1.0))
+area("key", (-2.6, -2.8, 3.0), 900 * LS, 1.6, (1.0, 0.9, 0.8))
+area("fill", (3.2, -2.2, 1.8), 220 * LS, 3.0, (0.82, 0.9, 1.0))
+area("rim", (1.6, 3.2, 3.2), 1100 * LS, 1.0, (1.0, 0.95, 0.9), target_z=1.5)
+
+# ---------------------------------------------------------------- camera: slow push + subtle handheld, DOF on the subject
+cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
+cd.lens = float(CAM.get("lens", 50)); cd.sensor_width = 36
+cd.dof.use_dof = True; cd.dof.aperture_fstop = float(CAM.get("fstop", 2.8))
+aim = bpy.data.objects.new("aim", None); sc.collection.objects.link(aim)
+cd.dof.focus_object = aim
+az = math.radians(float(CAM.get("azimuth", -25)))  # 0 = straight down the -Y axis toward the subject's start
+dist0, dist1 = float(CAM.get("distance", 6.0)), float(CAM.get("distance_end", 5.2))
+hgt = float(CAM.get("height", 1.45))
+rnd = random.Random(int(CAM.get("seed", 7)))
+ph = [rnd.uniform(0, 6.283) for _ in range(9)]
+
+
+def hand(t, k):
+    """smooth pseudo-random handheld drift (sum of incommensurate sines), unitless ~[-1,1]."""
+    return (math.sin(1.3 * t + ph[k]) * 0.55 + math.sin(2.9 * t + ph[k + 3]) * 0.3 + math.sin(6.1 * t + ph[k + 6]) * 0.15)
+
+
+hand_amt = float(CAM.get("handheld", 1.0))
+for f in range(0, NF + 2):
+    t = f / FPS; u = min(1.0, max(0.0, (f - 1) / max(1, NF - 1)))
+    e = u * u * (3 - 2 * u)
+    sc.frame_set(f)
+    c = follow.matrix_world.translation.copy()
+    look = Vector((c.x, c.y, float(CAM.get("aim_height", 1.0))))
+    dist = dist0 + (dist1 - dist0) * e
+    base = Vector((c.x + dist * math.sin(az), c.y - dist * math.cos(az), hgt))
+    cam.location = base + Vector((hand(t, 0) * 0.012, hand(t, 1) * 0.008, hand(t, 2) * 0.01)) * hand_amt
+    dirv = (look - cam.location).normalized()
+    rot = dirv.to_track_quat("-Z", "Y").to_euler()
+    rot.x += math.radians(0.25 * hand(t, 1) * hand_amt); rot.y += math.radians(0.35 * hand(t, 2) * hand_amt); rot.z += math.radians(0.25 * hand(t, 0) * hand_amt)
+    cam.rotation_euler = rot
+    cam.keyframe_insert("location", frame=f); cam.keyframe_insert("rotation_euler", frame=f)
+    aim.location = (hips(f).x, hips(f).y, 1.35); aim.keyframe_insert("location", frame=f)
+
+# inspection still cameras
+if opt["--cam"]:
+    f = int(opt["--still"] or NF // 3)
+    sc.frame_set(f)
+    bn = {"closeup-elbow": "lowerarm01.R", "closeup-knee": "lowerleg01.L", "closeup-hand": "wrist.R", "closeup-face": "head"}[opt["--cam"]]
+    pb = rig.pose.bones[bn]
+    jp = rig.matrix_world @ pb.head
+    cam.animation_data_clear()
+    side = {"closeup-elbow": Vector((1.0, -1.2, 0.15)), "closeup-knee": Vector((-0.9, -1.3, 0.1)),
+            "closeup-hand": Vector((0.8, -1.0, 0.2)), "closeup-face": Vector((0.25, -1.0, 0.0))}[opt["--cam"]]
+    ref = rig.pose.bones["head" if opt["--cam"] == "closeup-face" else "root"]
+    turn = rig.matrix_world.to_3x3() @ ref.matrix.to_3x3() @ ref.bone.matrix_local.to_3x3().inverted()
+    side = turn @ side
+    side.z = abs(side.z) * 0.5 + (0.0 if opt["--cam"] == "closeup-face" else 0.05)
+    if opt["--cam"] == "closeup-face":
+        jp = rig.matrix_world @ (pb.head + (pb.tail - pb.head) * 0.3)
+    cam.location = jp + side.normalized() * (0.75 if opt["--cam"] in ("closeup-hand", "closeup-face") else 1.3)
+    cam.rotation_euler = (jp - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cd.lens = 70; cd.dof.use_dof = False
+
+# ---------------------------------------------------------------- render settings
+scale = float(opt["--scale"] or R.get("scale", 1.0))
+sc.render.resolution_x, sc.render.resolution_y = W, Hh
+sc.render.resolution_percentage = int(round(scale * 100))
+sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGB"
+sc.view_settings.view_transform = "AgX" if "AgX" in [x.identifier for x in sc.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+try:
+    sc.view_settings.look = R.get("look", "AgX - Medium High Contrast")
+except Exception:
+    pass
+sc.view_settings.exposure = float(R.get("exposure", 0.0))
+stage = opt["--stage"]
+if stage == "workbench":
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "MATERIAL"
+    sc.display.shading.show_shadows = True; sc.display.shading.show_cavity = True
+    sc.view_settings.view_transform = "Standard"
+elif stage == "eevee":
+    sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
+    ee = sc.eevee
+    ee.taa_render_samples = int(R.get("eevee_samples", 32))
+    for k, v in (("use_shadows", True), ("use_raytracing", True), ("use_gtao", True)):
+        if hasattr(ee, k):
+            setattr(ee, k, v)
+    sc.render.use_motion_blur = True
+else:
+    sc.render.engine = "CYCLES"
+    cy = sc.cycles
+    cy.device = "CPU"
+    cy.samples = int(opt["--samples"] or R.get("samples", 96))
+    cy.use_adaptive_sampling = True; cy.adaptive_threshold = float(R.get("noise_threshold", 0.02))
+    cy.max_bounces = 8; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 4
+    cy.transparent_max_bounces = 24
+    cy.caustics_reflective = False; cy.caustics_refractive = False
+    cy.blur_glossy = 1.0
+    import _cycles
+    REP["oidn"] = bool(getattr(_cycles, "with_openimagedenoise", False))
+    cy.use_denoising = REP["oidn"]
+    if REP["oidn"]:
+        cy.denoiser = "OPENIMAGEDENOISE"; cy.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        if hasattr(cy, "denoising_prefilter"):
+            cy.denoising_prefilter = "ACCURATE"
+    sc.render.use_motion_blur = not opt["--cam"]
+    sc.render.motion_blur_shutter = float(R.get("shutter", 0.5))
+    sc.render.use_persistent_data = True
+    cy.film_exposure = 1.0
+sc.render.film_transparent = False
+
+REP.update({"clip": MOC.get("clip"), "start_s": MOC.get("start"), "fps": FPS, "frames": NF, "stage": stage,
+            "size": [int(W * scale), int(Hh * scale)], "samples": getattr(sc.cycles, "samples", None) if stage == "cycles" else None,
+            "build_s": round(time.time() - t0, 1)})
+os.makedirs(OUT, exist_ok=True)
+
+if opt["--cam"]:
+    sc.render.filepath = os.path.join(OUT, f"{opt['--cam']}.png")
+    bpy.ops.render.render(write_still=True)
+else:
+    a, b = 1, NF
+    if opt["--range"]:
+        a, b = [int(x) for x in opt["--range"].split("-")]
+    for f in range(a, b + 1):
+        sc.frame_set(f)
+        sc.render.filepath = os.path.join(OUT, f"f_{f:04d}.png")
+        bpy.ops.render.render(write_still=True)
+REP["render_s"] = round(time.time() - t0 - REP["build_s"], 1)
+if opt["--report"]:
+    json.dump(REP, open(opt["--report"], "w"), indent=1)
+print("HUMAN_SHOT", json.dumps(REP))

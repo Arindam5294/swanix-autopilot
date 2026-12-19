@@ -424,6 +424,35 @@ for Tone.js sound effects on cuts, titles and physics hits.
 workflow. `gpu_hooks.ai_hook(name, brief_hooks)` returns True only when the brief lists the hook in `"ai_hooks"`, the runner has
 `MS_ALLOW_AI_HOOKS=1`, and a CUDA GPU is present. Check each model's licence before commercial use (several have non-commercial weights).
 
+## 🧍 Motion Human (opt-in realistic human test)
+
+A separate **Motion Human** workflow (`.github/workflows/motion-human.yml`) renders a believable person in Blender instead of
+the code-built primitive characters. It is opt-in only: no existing engine, workflow or default changes.
+
+- **Human**: MakeHuman base mesh + default skeleton/weights and MakeHuman system assets (skin `young_caucasian_male2`, high-poly
+  eyes, eyebrow001, eyelashes01, hair short02, clothes male_casualsuit06 + shoes05), all **CC0 1.0**, fetched at run time by
+  `blender/human_setup.py` (each file must state CC0 or it is refused). Our own readers fit the `.mhclo` proxies and
+  interpolate skin weights; no MakeHuman/MPFB (AGPL) code is used. Skin: Principled random-walk subsurface + micro bump.
+- **Motion**: CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne (clip `39_11`, walk forward then turn
+  around). CMU: "free for use in research and commercial projects worldwide"; B. Hahne adds no restrictions. Credit:
+  *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.*
+  `blender/human.py` retargets by world-space rotation deltas (limbs swing-aligned T-pose -> A-pose), spreads forearm/shin
+  twist over the twist bones, keeps the wrists in a relaxed rest (CMU hand data reads as bent-back hands), adds a relaxed
+  finger curl, and foot-locks stance phases with 2-bone IK.
+- **Set**: cyclorama studio, Poly Haven `studio_small_08` HDRI + `concrete_floor_worn_001` (**CC0**), key/fill/rim area lights,
+  50 mm camera with slow push + subtle handheld, f/2.8 DoF, motion blur, AgX, Cycles CPU + OIDN (official Blender 4.3.2).
+- **Staged previews** (opt-in): `"preview": ["workbench", "eevee"]` in the brief, or the workflow's `preview` input
+  (`workbench,eevee`, `workbench`, `eevee`, `none`). Stage 1 Workbench (layout/camera, every 6th frame) and stage 2 EEVEE
+  (light/material, every 2nd frame) land in the `human-preview-<run>` artifact as `preview_1_workbench.mp4/.jpg` and
+  `preview_2_eevee.mp4/.jpg` while stage 3 Cycles renders in parallel chunks. Close-up stills of elbow, knee, hand and face are
+  rendered too. If no OpenGL context opens, the preview is skipped with a warning; the Cycles render is unaffected.
+- **Run**: Actions -> *Motion Human* -> brief `motionstudio/examples/human_test.json`, quality `draft|standard|final`.
+  Locally: `python motionstudio/human_run.py --brief motionstudio/examples/human_test.json` (needs `blender` or `$MS_BLENDER`).
+- **Evaluated, not used**: azakhary/humanoit (MIT). Its skin path relies on Jimenez & Gutierrez's Separable SSS (BSD-style,
+  attribution required), a real-time screen-space technique; Cycles' random-walk subsurface already does this physically
+  in an offline render, so no code was borrowed and no extra notice is needed. Its character models, face/body data,
+  presets and artwork are excluded from its MIT grant and were not touched.
+
 ## 🛠️ Troubleshooting
 
 | Symptom | Fix |
