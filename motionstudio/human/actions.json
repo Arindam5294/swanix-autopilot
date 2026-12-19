@@ -1,19 +1,174 @@
 {
- "_about": "Stage B action library: action -> CMU mocap takes (BVH conversion by B. Hahne, frame 0 = T-pose). Downloaded at run time by human_setup.py, never committed. 'vetted': true only after the take passed the Stage A screen (contact sheet + tools QA: upright trunk, head level, normal stance width, no odd arm holds). Unvetted entries are candidates from the CMU index and MUST be screened before use; the validator maps an unvetted action to its 'fallback'.",
+ "_about": "Stage B action library: action -> CMU mocap takes (BVH conversion by B. Hahne, frame 0 = T-pose). Downloaded at run time by human_setup.py, never committed. 'vetted': true only after the take passed the Stage A screen (contact sheet + tools QA: upright trunk, head level, normal stance width, no odd arm holds). 'qa' records how each take was screened. Unvetted entries are candidates from the CMU index and MUST be screened before use; the validator maps an unvetted action to its 'fallback'.",
  "credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne (cgspeed).",
  "actions": {
-  "walk":        {"takes": [{"clip": "07_06", "start": 0.3, "cycle": true, "arms_out": 5}], "vetted": true, "locomotion": true},
-  "idle":        {"takes": [{"clip": "40_10"}, {"clip": "82_08", "end": 2.0}], "vetted": false, "fallback": "walk"},
-  "run":         {"takes": [{"clip": "09_01", "cycle": true}, {"clip": "02_03", "cycle": true}], "vetted": false, "locomotion": true, "fallback": "walk"},
-  "talk":        {"takes": [{"clip": "18_08"}, {"clip": "19_08"}], "vetted": false, "fallback": "idle"},
-  "argue":       {"takes": [{"clip": "18_10"}, {"clip": "18_11"}], "vetted": false, "fallback": "talk"},
-  "wave":        {"takes": [{"clip": "13_26"}], "vetted": false, "fallback": "idle"},
-  "point":       {"takes": [{"clip": "13_27"}, {"clip": "14_24"}], "vetted": false, "fallback": "idle"},
-  "sit":         {"takes": [{"clip": "13_01", "end": 3.0}], "vetted": false, "fallback": "idle"},
-  "stand_up":    {"takes": [{"clip": "13_01"}, {"clip": "13_02"}], "vetted": false, "fallback": "idle"},
-  "look_around": {"takes": [{"clip": "77_05"}], "vetted": false, "fallback": "idle"},
-  "punch":       {"takes": [{"clip": "02_05"}], "vetted": false, "fallback": "idle"},
-  "fall":        {"takes": [{"clip": "90_16"}], "vetted": false, "fallback": "idle"},
-  "celebrate":   {"takes": [{"clip": "13_30"}], "vetted": false, "fallback": "idle"}
+  "walk": {
+   "takes": [
+    {
+     "clip": "07_06",
+     "start": 0.3,
+     "cycle": true,
+     "arms_out": 5
+    }
+   ],
+   "vetted": true,
+   "locomotion": true
+  },
+  "idle": {
+   "takes": [
+    {
+     "clip": "18_08",
+     "start": 1.0,
+     "end": 5.0
+    },
+    {
+     "clip": "82_08",
+     "start": 4.5,
+     "end": 7.5
+    }
+   ],
+   "vetted": true,
+   "fallback": "walk",
+   "qa": "18_08 1.0-5.0: trunk <=7 deg, head <=13 deg, stance 0.16 H, hands at sides; foot slide p90 0.06/0.11 cm; screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "run": {
+   "takes": [
+    {
+     "clip": "35_17",
+     "start": 0.3,
+     "cycle": true
+    }
+   ],
+   "vetted": true,
+   "locomotion": true,
+   "fallback": "walk",
+   "qa": "35_17 looped (1.5 s clip): upright jog 4.0 m/s, trunk <=8 deg. Foot lock is tuned for walking: contact-frame slide p90 5.9 cm (L) at run speed - acceptable in wide/full shots, avoid close shots of the feet. screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "talk": {
+   "takes": [
+    {
+     "clip": "19_08",
+     "start": 4.0,
+     "end": 7.0
+    }
+   ],
+   "vetted": true,
+   "fallback": "idle",
+   "qa": "19_08 4.0-7.0: explaining with both hands, trunk <=12 deg; foot slide p90 0.09/0.07 cm. Rejected 18_08 9.8-13 (arms thrown over head). screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "argue": {
+   "takes": [
+    {
+     "clip": "18_10",
+     "start": 1.0,
+     "end": 4.0
+    },
+    {
+     "clip": "18_11"
+    }
+   ],
+   "vetted": false,
+   "fallback": "talk",
+   "qa": "REJECTED 18_10 1.0-4.0: arms held straight out to the sides ~1.5 s (odd hold). Needs another take (19_10/19_11 not screened)."
+  },
+  "wave": {
+   "takes": [
+    {
+     "clip": "143_25",
+     "start": 0.9,
+     "end": 3.1
+    }
+   ],
+   "vetted": true,
+   "fallback": "idle",
+   "qa": "143_25 0.9-3.1: left hand raised to head height and waving, upright, stance 0.15 H; foot slide p90 0.03/0.02 cm. Rejected 141_16 (steps while waving, reads unclear). screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "point": {
+   "takes": [
+    {
+     "clip": "14_24",
+     "start": 11.3,
+     "end": 13.3
+    },
+    {
+     "clip": "13_27"
+    }
+   ],
+   "vetted": false,
+   "fallback": "idle",
+   "qa": "REJECTED 14_24 11.3-13.3: arm goes overhead (traffic 'stop'), not a point. No clean point take found yet."
+  },
+  "sit": {
+   "takes": [
+    {
+     "clip": "113_15",
+     "start": 0.8,
+     "end": 4.2
+    }
+   ],
+   "vetted": true,
+   "seat": true,
+   "fallback": "idle",
+   "qa": "113_15 0.8-4.2: sits down onto a chair and stays seated; renders a plain procedural seat under the hips (human_scene.py). Foot slide p90 0.13/0.35 cm. screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "stand_up": {
+   "takes": [
+    {
+     "clip": "113_15",
+     "start": 4.2,
+     "end": 7.5
+    }
+   ],
+   "vetted": true,
+   "seat": true,
+   "fallback": "idle",
+   "qa": "113_15 4.2-7.5: rises from the seat to standing; foot slide p90 0.46/0.14 cm. screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "look_around": {
+   "takes": [
+    {
+     "clip": "137_28",
+     "start": 4.5,
+     "end": 7.5
+    }
+   ],
+   "vetted": true,
+   "fallback": "idle",
+   "qa": "137_28 ('normal wait') 4.5-7.5: standing, shifting weight and turning the head/body; subtle. Rejected 139_01/77_01 (crouched, sneaking). screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "punch": {
+   "takes": [
+    {
+     "clip": "02_05",
+     "start": 0.8,
+     "end": 4.8
+    }
+   ],
+   "vetted": true,
+   "fallback": "idle",
+   "qa": "02_05 0.8-4.8: boxing jabs from a guard, trunk <=16 deg; head tilts up slightly on some jabs; foot slide p90 0.21/0.08 cm. screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  },
+  "fall": {
+   "takes": [
+    {
+     "clip": "90_16"
+    }
+   ],
+   "vetted": false,
+   "fallback": "idle",
+   "qa": "REJECTED 90_16 (marker glitch around 3.5 s: root jumps) and 111_06 (corrupt first second). No clean fall yet."
+  },
+  "celebrate": {
+   "takes": [
+    {
+     "clip": "79_69",
+     "start": 0.8,
+     "end": 4.2
+    }
+   ],
+   "vetted": true,
+   "fallback": "idle",
+   "qa": "79_69 ('very happy') 0.8-4.2: arms thrown up and wide, hands on hips; trunk up to ~20 deg at the peak. Foot slide p90 0.17/0.21 cm. Alt 143_25 3.0-4.4 (both arms overhead). screened 2026-12-19: BVH joint metrics (trunk/head tilt, stance, hand height, speed) + 8-frame Cycles contact sheet + human_shot --measure"
+  }
  }
 }

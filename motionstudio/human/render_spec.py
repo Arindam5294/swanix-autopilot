@@ -95,7 +95,7 @@ def segments_for(acts, seconds):
         name, t = take_for(a["action"])
         loco = SP.LIB[name].get("locomotion") or t.get("cycle")
         seg = {"action": name, "clip": t["clip"], "start": float(t.get("start", 0.5)), "seconds": per,
-               "cycle": bool(t.get("cycle")), "arms_out": float(t.get("arms_out", 0))}
+               "cycle": bool(t.get("cycle")), "arms_out": float(t.get("arms_out", 0)), "seat": bool(SP.LIB[name].get("seat"))}
         avail = float(t["end"]) - seg["start"] if t.get("end") else None
         if avail and per > avail + 0.25 and not loco:
             seg["seconds"] = avail

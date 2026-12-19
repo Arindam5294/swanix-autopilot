@@ -2,29 +2,117 @@
  "title": "Red Jacket, Blue Dress",
  "logline": "Arjun hurries through the city and waves to a friend; across town Meera gets up to present her plan.",
  "fps": 24,
- "size": [1920, 1080],
+ "size": [
+  1920,
+  1080
+ ],
  "characters": [
-  {"id": "A", "name": "Arjun", "gender": "male", "age": "young", "body": "athletic", "skin": "medium", "hair": "short", "outfit": "jacket", "colour": "red", "why": "red jacket reads instantly on a grey street"},
-  {"id": "B", "name": "Meera", "gender": "female", "age": "young", "body": "slim", "skin": "medium_f", "hair": "long", "outfit": "dress", "colour": "blue", "why": "calm corporate blue for the office scene"}
+  {
+   "id": "A",
+   "name": "Arjun",
+   "gender": "male",
+   "age": "young",
+   "body": "athletic",
+   "skin": "medium",
+   "hair": "short",
+   "outfit": "jacket",
+   "colour": "red",
+   "why": "red jacket reads instantly on a grey street"
+  },
+  {
+   "id": "B",
+   "name": "Meera",
+   "gender": "female",
+   "age": "young",
+   "body": "slim",
+   "skin": "medium_f",
+   "hair": "long",
+   "outfit": "dress",
+   "colour": "blue",
+   "why": "calm corporate blue for the office scene"
+  }
  ],
  "scenes": [
-  {"id": "s1", "set": "street", "location": "city street, morning", "mood": "day",
+  {
+   "id": "s1",
+   "set": "street",
+   "location": "city street, morning",
+   "mood": "day",
    "shots": [
-    {"id": "s1a", "seconds": 3.0, "size": "full", "lens": 35, "move": "dolly", "subject": "A",
-     "actions": [{"char": "A", "action": "walk", "direction": "toward"}],
-     "line": {"who": "narrator", "text": "Shehar ki subah, Arjun jaldi mein hai."}, "blocking": "A walks in toward camera"},
-    {"id": "s1b", "seconds": 2.0, "size": "full", "lens": 40, "move": "static", "subject": "A",
-     "actions": [{"char": "A", "action": "wave", "direction": "toward"}],
-     "line": {"who": "narrator", "text": "Dost ko dekhte hi haath hilata hai."}, "blocking": "A stops and waves"}
-   ]},
-  {"id": "s2", "set": "office", "location": "office, late morning", "mood": "warm",
+    {
+     "id": "s1a",
+     "seconds": 3.0,
+     "size": "full",
+     "lens": 35,
+     "move": "dolly",
+     "subject": "A",
+     "actions": [
+      {
+       "char": "A",
+       "action": "walk",
+       "direction": "toward"
+      }
+     ],
+     "line": {
+      "who": "narrator",
+      "text": "Shehar ki subah, Arjun jaldi mein hai."
+     },
+     "blocking": "A walks in toward camera"
+    },
+    {
+     "id": "s1b",
+     "seconds": 2.0,
+     "size": "full",
+     "lens": 40,
+     "move": "static",
+     "subject": "A",
+     "actions": [
+      {
+       "char": "A",
+       "action": "wave",
+       "direction": "toward"
+      }
+     ],
+     "line": {
+      "who": "narrator",
+      "text": "Dost ko dekhte hi haath hilata hai."
+     },
+     "blocking": "A stops and waves"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "set": "office",
+   "location": "office, late morning",
+   "mood": "warm",
    "shots": [
-    {"id": "s2a", "seconds": 2.0, "size": "full", "lens": 35, "move": "static", "subject": "B",
-     "actions": [{"char": "B", "action": "idle", "direction": "toward"}],
-     "line": {"who": "narrator", "text": "Udhar office mein, Meera tayyar hai."}, "blocking": "B stands, composed"},
-    {"id": "s2b", "seconds": 3.0, "size": "full", "lens": 40, "move": "push", "subject": "B",
-     "actions": [{"char": "B", "action": "talk", "direction": "toward"}],
-     "line": {"who": "narrator", "text": "Aaj uska plan hai, aur woh haathon se samjhati hai."}, "blocking": "B explains with gestures"}
-   ]}
+    {
+     "id": "s2a",
+     "seconds": 5.0,
+     "size": "full",
+     "lens": 40,
+     "move": "push",
+     "subject": "B",
+     "actions": [
+      {
+       "char": "B",
+       "action": "idle",
+       "direction": "toward"
+      },
+      {
+       "char": "B",
+       "action": "talk",
+       "direction": "toward"
+      }
+     ],
+     "line": {
+      "who": "narrator",
+      "text": "Udhar office mein Meera uthti hai, aur haathon se apna plan samjhati hai."
+     },
+     "blocking": "B stands composed, then explains with gestures (0.3 s blend)"
+    }
+   ]
+  }
  ]
 }

@@ -104,6 +104,25 @@ for k, c in enumerate(S["characters"]):
     REP["characters"].append({"id": c["id"], "segments": segs, "heading_deg": round(math.degrees(rot), 1), "foot_lock": fl,
                               "assets": rep.get("assets"), "recolour": rep.get("recolour"), "macro": rep.get("macro")})
 
+# a plain procedural seat under anyone who sits (sit / stand_up takes need one; no external prop asset)
+for c, cs in zip(chars, S["characters"]):
+    if not any(sg.get("seat") for sg in cs["segments"]):
+        continue
+    zs = []
+    for f in range(1, NF + 1, 2):
+        sc.frame_set(f); zs.append((c["rig"].matrix_world @ c["rig"].pose.bones["root"].head).copy())
+    low = min(zs, key=lambda v: v.z)
+    fwd = facing(c["rig"], zs.index(low) * 2 + 1)
+    seat_h = max(0.38, low.z - 0.13)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(low.x - fwd.x * 0.08, low.y - fwd.y * 0.08, seat_h / 2))
+    stool = bpy.context.active_object; stool.name = f"seat_{c['id']}"; stool.scale = (0.44, 0.44, seat_h)
+    sm = bpy.data.materials.new("seat"); sm.use_nodes = True
+    sm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.08, 0.07, 0.065, 1)
+    sm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
+    stool.data.materials.append(sm)
+    bev = stool.modifiers.new("bevel", "BEVEL"); bev.width = 0.02; bev.segments = 3
+    REP.setdefault("props", []).append({"seat": c["id"], "height_m": round(seat_h, 2)})
+
 byid = {c["id"]: c for c in chars}
 subj = byid.get(CAM.get("subject")) or chars[0]
 
