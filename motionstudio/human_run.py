@@ -131,7 +131,7 @@ def preview(b, bp, ap, stages):
 def stills(b, bp, ap, frame=None):
     os.makedirs(OUT, exist_ok=True)
     f = str(frame or b.get("inspect_frame", 40))
-    for c in ("closeup-elbow", "closeup-knee", "closeup-hand", "closeup-face"):
+    for c in ("closeup-elbow", "closeup-knee", "closeup-hand", "closeup-hand-back", "closeup-face"):
         rc, rep, tail = shot(bp, ap, OUT, "--stage", "cycles", "--scale", "0.5", "--samples", str(b.get("render", {}).get("samples", 64)),
                              "--still", f, "--cam", c)
         if rc:

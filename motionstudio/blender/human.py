@@ -460,9 +460,22 @@ def _swing(a, b):
 # finger_curl (thumb untouched).
 RELAXED = {1: 20.0, 2: 30.0, 3: 20.0}
 FINGER_GAIN = {2: 0.92, 3: 1.0, 4: 1.08, 5: 1.18}
+# MakeHuman's rest hand is fanned out (index/ring/pinky splay away from the middle finger). A relaxed hand rests with the
+# fingers nearly together, so the relaxed pose also adducts each finger's base toward the middle finger, in the palm
+# plane, by FINGER_CLOSE of its rest splay angle (capped at FINGER_CLOSE_MAX deg; the pinky keeps a little more gap).
+FINGER_CLOSE = 0.75
+FINGER_CLOSE_MAX = 14.0
+FINGER_CLOSE_GAIN = {2: 1.0, 4: 1.0, 5: 0.85}
 
 
-def hand_curl(bones, Rrest, hand_pose="none", finger_curl=18.0, seed=0):
+def _axis_angle_compose(first, then):
+    """(axis, angle) of rotating by `first` and then by `then` (both in the same bone-rest space)."""
+    q = Matrix.Rotation(then[1], 3, then[0]).to_quaternion() @ Matrix.Rotation(first[1], 3, first[0]).to_quaternion()
+    ax, ang = q.to_axis_angle()
+    return (Vector(ax), ang)
+
+
+def hand_curl(bones, Rrest, hand_pose="none", finger_curl=18.0, seed=0, finger_close=None):
     import random
     curl = {}
     for s in "LR":
@@ -500,6 +513,23 @@ def hand_curl(bones, Rrest, hand_pose="none", finger_curl=18.0, seed=0):
             for j in (1, 2, 3):
                 if f"finger{f}-{j}.{s}" in bones:
                     bend(f"finger{f}-{j}.{s}", pn, RELAXED[j] * g)
+        # close the sideways spread: swing each base bone toward the middle finger's direction in the palm plane
+        fc = FINGER_CLOSE if finger_close is None else float(finger_close)
+        if fc > 0 and f"finger3-1.{s}" in bones:
+            def flat(v):
+                return (v - pn * v.dot(pn)).normalized()
+            ref = flat(bones[f"finger3-1.{s}"].tail_local - bones[f"finger3-1.{s}"].head_local)
+            for f in (2, 4, 5):
+                nm = f"finger{f}-1.{s}"
+                if nm not in bones:
+                    continue
+                d = flat(bones[nm].tail_local - bones[nm].head_local)
+                ax = d.cross(ref)
+                if ax.length < 1e-6:
+                    continue
+                ang = min(math.degrees(d.angle(ref)) * fc * FINGER_CLOSE_GAIN[f], FINGER_CLOSE_MAX) * rnd.uniform(0.9, 1.1)
+                add = (Rrest[nm].inverted() @ ax.normalized(), math.radians(ang))
+                curl[nm] = _axis_angle_compose(add, curl[nm]) if nm in curl else add
         if f"finger1-1.{s}" in bones:
             t1 = bones[f"finger1-1.{s}"].head_local
             to_index = bones[f"finger2-2.{s}"].head_local - t1
@@ -511,7 +541,7 @@ def hand_curl(bones, Rrest, hand_pose="none", finger_curl=18.0, seed=0):
 
 
 def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0, tpose_ref=True, cycle=None, arms_out=0.0,
-             hand_pose="none", hand_seed=0):
+             hand_pose="none", hand_seed=0, finger_close=None):
     J, ft, rows = parse_bvh(bvh_path)
     idx = {j["name"]: i for i, j in enumerate(J)}
     R0, P0 = bvh_fk(J, None)
@@ -540,7 +570,7 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
         else:
             Rref[tb] = Rrest[tb]
     # finger relaxed curl axes (rest space): bend each finger toward its palm
-    curl = hand_curl(bones, Rrest, hand_pose, finger_curl, hand_seed)
+    curl = hand_curl(bones, Rrest, hand_pose, finger_curl, hand_seed, finger_close)
     hip = idx["Hips"]
     k_scale = (bones["root"].head_local.z) / (P0[hip].z - min(p.z for p in P0))
     src_fps = 1.0 / ft

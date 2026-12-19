@@ -4,7 +4,8 @@
   --stage cycles     cycles (final) | eevee (light/material preview) | workbench (layout/camera preview)
   --scale 0.5        resolution scale for this run
   --samples N        Cycles samples override
-  --still F --cam closeup-elbow|closeup-knee   one inspection still instead of the shot
+  --still F --cam closeup-elbow|closeup-knee|closeup-hand|closeup-hand-back|closeup-face   one inspection still instead of the shot
+                     (closeup-hand-back looks at the back of the right hand, square to it, to judge finger spread)
   --report out.json  write what was built (assets, licences, clip, settings)
   --every N          render every Nth frame of the range (quick contact sheets)
 
@@ -38,7 +39,8 @@ sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = NF
 rig, meshes, REP = human.build(H, A)
 path = human.retarget(rig, A["bvh"], float(MOC.get("start", 1.5)), SECS, FPS, finger_curl=float(MOC.get("finger_curl", 18)), look_up=float(MOC.get("look_up", 0)), arms_in=float(MOC.get("arms_in", 0)),
                       arms_out=float(MOC.get("arms_out", 0)), cycle=MOC.get("cycle"), tpose_ref=bool(MOC.get("tpose_ref", True)),
-                      hand_pose=str(MOC.get("hand_pose", "relaxed")), hand_seed=json.dumps(H, sort_keys=True))
+                      hand_pose=str(MOC.get("hand_pose", "relaxed")), hand_seed=json.dumps(H, sort_keys=True),
+                      finger_close=MOC.get("finger_close"))
 rig.rotation_euler = (0, 0, math.radians(float(MOC.get("heading", 0))))
 rig.location = Vector(MOC.get("offset", [0, 0, 0]))
 
@@ -175,12 +177,13 @@ for f in range(0, NF + 2):
 if opt["--cam"]:
     f = int(opt["--still"] or NF // 3)
     sc.frame_set(f)
-    bn = {"closeup-elbow": "lowerarm01.R", "closeup-knee": "lowerleg01.L", "closeup-hand": "wrist.R", "closeup-face": "head"}[opt["--cam"]]
+    bn = {"closeup-elbow": "lowerarm01.R", "closeup-knee": "lowerleg01.L", "closeup-hand": "wrist.R", "closeup-hand-back": "wrist.R",
+          "closeup-face": "head"}[opt["--cam"]]
     pb = rig.pose.bones[bn]
     jp = rig.matrix_world @ pb.head
     cam.animation_data_clear()
     side = {"closeup-elbow": Vector((1.0, -1.2, 0.15)), "closeup-knee": Vector((-0.9, -1.3, 0.1)),
-            "closeup-hand": Vector((0.8, -1.0, 0.2)), "closeup-face": Vector((0.25, -1.0, 0.0))}[opt["--cam"]]
+            "closeup-hand": Vector((0.8, -1.0, 0.2)), "closeup-hand-back": Vector((0.8, -1.0, 0.2)), "closeup-face": Vector((0.25, -1.0, 0.0))}[opt["--cam"]]
     ref = rig.pose.bones["head" if opt["--cam"] == "closeup-face" else "root"]
     turn = rig.matrix_world.to_3x3() @ ref.matrix.to_3x3() @ ref.bone.matrix_local.to_3x3().inverted()
     side = turn @ side
@@ -190,6 +193,19 @@ if opt["--cam"]:
     cam.location = jp + side.normalized() * (0.75 if opt["--cam"] in ("closeup-hand", "closeup-face") else 1.3)
     cam.rotation_euler = (jp - cam.location).to_track_quat("-Z", "Y").to_euler()
     cd.lens = 70; cd.dof.use_dof = False
+    if opt["--cam"] == "closeup-hand-back":
+        # square to the back of the right hand: palm normal from the posed knuckles, flipped away from the body midline
+        P = lambda n: rig.matrix_world @ rig.pose.bones[n].head
+        k2, k5, k3 = P("finger2-1.R"), P("finger5-1.R"), P("finger3-1.R")
+        fwd = (rig.matrix_world @ rig.pose.bones["finger3-1.R"].tail) - k3
+        nrm = fwd.cross(k2 - k5).normalized()
+        mid = rig.matrix_world @ rig.pose.bones["root"].head
+        if nrm.dot(Vector((mid.x - k3.x, mid.y - k3.y, 0.0))) > 0:
+            nrm = -nrm
+        tip = rig.matrix_world @ rig.pose.bones["finger3-3.R"].tail
+        jp = (k3 + tip) * 0.5 * 0.6 + k3 * 0.4
+        cam.location = jp + nrm * 0.42 + Vector((0, 0, 0.03))
+        cam.rotation_euler = (jp - cam.location).to_track_quat("-Z", "Y").to_euler()
 
 # ---------------------------------------------------------------- QA: foot slide + framing (--measure 1: report, no render)
 def measure():

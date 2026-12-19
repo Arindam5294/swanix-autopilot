@@ -1,0 +1,41 @@
+name: Motion Human Inspect (opt-in QA stills / sheets / measure)
+# Opt-in QA button for the realistic-human pipeline: quick Cycles inspection stills, low-sample contact sheets and
+# --measure reports in one job. Nothing else uses it; defaults are unchanged. Zero paid APIs.
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: "Base human brief (repo path or JSON)"
+        required: true
+        default: "motionstudio/examples/human_walk.json"
+      jobs:
+        description: "JSON list of jobs or a repo path (see motionstudio/human_inspect.py)"
+        required: true
+        default: '[{"name":"hand_back","args":["--still","40","--cam","closeup-hand-back","--samples","32"]}]'
+
+permissions:
+  contents: read
+
+env:
+  MS_WORK: /tmp/motionstudio
+  MS_CACHE: /tmp/mscache
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.3.2 + deps
+        run: bash motionstudio/blender/install_blender.sh
+      - name: Inspect
+        env: { IN_BRIEF: "${{ inputs.brief }}", IN_JOBS: "${{ inputs.jobs }}" }
+        run: python3 motionstudio/human_inspect.py --brief "$IN_BRIEF" --jobs "$IN_JOBS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: human-inspect-${{ github.run_id }}
+          path: motionstudio/out/inspect/
+          if-no-files-found: warn
+          retention-days: 14
