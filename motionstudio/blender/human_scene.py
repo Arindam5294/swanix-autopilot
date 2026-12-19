@@ -335,6 +335,53 @@ if opt["--measure"]:
     print("HUMAN_SCENE_QA", json.dumps(REP))
     sys.exit(0)
 
+# ---------------------------------------------------------------- water (human_sets "water": beach, storm_coast, tsunami,
+# flood_street): a simulated ocean (Ocean modifier) at the set's level, rising over the shot for a flood, and for a
+# tsunami a high wave front placed BEHIND the action as the camera sees it, rolling in over the shot
+WATER = SET.get("water") or {}
+
+
+def _water():
+    ctr = sum(allP, Vector()) / max(1, len(allP)); ctr.z = 0.0
+    sc.frame_set(1); cpos = cam.matrix_world.translation.copy(); cpos.z = 0.0
+    away = (ctr - cpos); away = away.normalized() if away.length > 1e-3 else Vector((0, 1, 0))
+
+    def ocean(name, size, wave, loc):
+        me_ = bpy.data.meshes.new(name); bm_ = bmesh.new(); bmesh.ops.create_grid(bm_, x_segments=1, y_segments=1, size=1.0)
+        bm_.to_mesh(me_); bm_.free(); ob = bpy.data.objects.new(name, me_); sc.collection.objects.link(ob); ob.location = loc
+        m = ob.modifiers.new("ocean", "OCEAN")
+        m.geometry_mode = "GENERATE"; m.size = 1.0; m.spatial_size = int(size); m.resolution = 14
+        m.wave_scale = float(wave); m.choppiness = 1.3; m.wind_velocity = 8 + 6 * float(wave)
+        m.time = 0.0; ob.keyframe_insert('modifiers["ocean"].time', frame=1)
+        m.time = NF / FPS; ob.keyframe_insert('modifiers["ocean"].time', frame=NF)
+        return ob
+    wmat = bpy.data.materials.new("water"); wmat.use_nodes = True; wb = wmat.node_tree.nodes["Principled BSDF"]
+    wb.inputs["Base Color"].default_value = (0.03, 0.09, 0.10, 1); wb.inputs["Roughness"].default_value = 0.05
+    for k in ("Transmission Weight", "Transmission"):
+        if k in wb.inputs:
+            wb.inputs[k].default_value = 0.5; break
+    wb.inputs["IOR"].default_value = 1.333
+    off = float(WATER.get("offset", 0.0))
+    lo, hi = float(WATER.get("level_from", -0.3)), float(WATER.get("level_to", WATER.get("level_from", -0.3)))
+    sea = ocean("sea", 120, WATER.get("wave", 1.0), (ctr + away * off).to_tuple()[:2] + (lo,))
+    sea.data.materials.append(wmat)
+    sea.keyframe_insert("location", frame=1); sea.location.z = hi; sea.keyframe_insert("location", frame=NF)
+    if WATER.get("wall"):
+        d0, h = float(WATER["wall"]), float(WATER.get("wall_height", 8.0))
+        wall = ocean("wave_front", 80, max(8.0, float(WATER.get("wave", 4.0)) * 2.5), (ctr + away * d0).to_tuple()[:2] + (-1.0,))
+        wall.data.materials.append(wmat)
+        wall.keyframe_insert("location", frame=1)
+        end = ctr + away * (d0 * 0.4); wall.location = (end.x, end.y, h * 0.5); wall.keyframe_insert("location", frame=NF)
+    REP["water"] = dict(WATER)
+
+
+if WATER:
+    try:
+        _water()
+    except Exception as e:  # a layer on top of the set: a failure never stops the shot
+        REP["water"] = f"failed: {str(e)[:200]}"
+        print("water layer failed:", e)
+
 # ---------------------------------------------------------------- render
 scale = float(opt["--scale"] or R.get("scale", 1.0))
 sc.render.resolution_x, sc.render.resolution_y = W, Hh
