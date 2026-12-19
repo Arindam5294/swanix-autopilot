@@ -227,7 +227,7 @@ def build_cfg(i):
     elif tool == "human-director":
         render = extra.get("render", not extra.get("review_only", False))
         c |= {"prompt": prompt, "review_only": "false" if render else "true", "render": "true" if render else "false",
-              "use_llm": E("use_llm", "true"), "spec": "",
+              "use_llm": E("use_llm", "true"), "spec": "", "duration": str(int(dur) if dur else 30),
               "quality": {"draft": "draft", "high": "final", "gpu": "final"}.get(q, "standard")}
     elif tool == "human-spec":
         c |= {"spec": prompt, "render": "true", "quality": {"draft": "draft", "high": "final", "gpu": "final"}.get(q, "standard")}
@@ -303,7 +303,7 @@ def main():
         elif t == "human":
             cmd = [py, str(MS / "human_run.py"), "--brief", c["brief"]]
         elif t == "human-director":
-            cmd = [py, str(MS / "human" / "director.py"), "--prompt", c["prompt"], "--out", str(MS / "out" / "human_director")]
+            cmd = [py, str(MS / "human" / "director.py"), "--prompt", c["prompt"], "--duration", c.get("duration", "30"), "--out", str(MS / "out" / "human_director")]
         elif t == "human-spec":
             p = MS / "out" / "spec_in.json"; p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(as_json(c["spec"])))
