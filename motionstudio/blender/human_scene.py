@@ -94,7 +94,7 @@ for k, c in enumerate(S["characters"]):
         zs = []
         for m in feet:
             e = m.evaluated_get(dg); mw = e.matrix_world
-            zs += [(mw @ v.co).z for v in e.data.vertices[::7]]
+            vs = e.data.vertices; zs += [(mw @ vs[j].co).z for j in range(0, len(vs), 7)]
         mins.append(min(zs))
     mins.sort(); rig.location.z -= mins[len(mins) // 10]
     fl = human.foot_lock(rig, NF, FPS)
