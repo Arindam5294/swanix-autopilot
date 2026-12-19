@@ -1,0 +1,231 @@
+{
+  "name": "Swanix Motion Studios",
+  "version": "1.0",
+  "about": "One front door for every Motion Studio tool. Pick a tool (or auto), type a prompt, get a finished video in Telegram.",
+  "tools": {
+    "studio": {
+      "title": "Studio: prompt -> explainer / short",
+      "makes": "video",
+      "workflow": "motion-studio.yml",
+      "best_for": "explainers, shorts, facts, maths, space, footage stories",
+      "options": {
+        "engine": [
+          "auto",
+          "remotion",
+          "manim",
+          "motion-canvas",
+          "threejs",
+          "hyperframes",
+          "montage",
+          "veo"
+        ],
+        "voice": [
+          "kokoro",
+          "edge-tts",
+          "none"
+        ],
+        "aspect": [
+          "9:16",
+          "16:9",
+          "1:1"
+        ],
+        "extra": [
+          "captions",
+          "deliver",
+          "audio_url",
+          "runner"
+        ]
+      },
+      "keywords": [
+        "explain",
+        "explainer",
+        "how",
+        "why",
+        "what is",
+        "facts",
+        "maths",
+        "math",
+        "science",
+        "space",
+        "history",
+        "short",
+        "news",
+        "top 5",
+        "top 10"
+      ]
+    },
+    "cinema": {
+      "title": "Cinema: characters + cinematography",
+      "makes": "video",
+      "workflow": "motion-cinema.yml",
+      "best_for": "story skits, memes, characters talking, relatable reels",
+      "options": {
+        "style": [
+          "blocky",
+          "cartoon",
+          "papercraft"
+        ],
+        "voice": [
+          "edge-tts",
+          "kokoro",
+          "chatterbox",
+          "none"
+        ],
+        "aspect": [
+          "9:16",
+          "16:9"
+        ],
+        "quality": [
+          "draft",
+          "standard",
+          "high",
+          "gpu"
+        ],
+        "extra": [
+          "look",
+          "voice_url"
+        ]
+      },
+      "keywords": [
+        "story",
+        "skit",
+        "meme",
+        "character",
+        "characters",
+        "bhai",
+        "dost",
+        "friend",
+        "party",
+        "funny",
+        "comedy",
+        "cartoon",
+        "reel",
+        "kyunki",
+        "everybody"
+      ]
+    },
+    "fx": {
+      "title": "FX: physics, particles, shaders, film post",
+      "makes": "video",
+      "workflow": "motion-fx.yml",
+      "best_for": "hero shots, shatter, lightning, fire, smoke, product reveals",
+      "options": {
+        "engine": [
+          "brief",
+          "fx",
+          "blender"
+        ],
+        "quality": [
+          "brief",
+          "draft",
+          "standard",
+          "hero"
+        ],
+        "extra": [
+          "sfx"
+        ]
+      },
+      "keywords": [
+        "shatter",
+        "explosion",
+        "explode",
+        "glass",
+        "lightning",
+        "fire",
+        "smoke",
+        "sparks",
+        "particles",
+        "physics",
+        "vfx",
+        "fx",
+        "slow motion",
+        "slowmo",
+        "hero shot",
+        "collapse",
+        "debris",
+        "crates",
+        "magic"
+      ]
+    },
+    "human": {
+      "title": "Human: realistic Blender human (single brief)",
+      "makes": "video",
+      "workflow": "motion-human.yml",
+      "best_for": "one realistic human shot from a JSON brief",
+      "options": {
+        "quality": [
+          "brief",
+          "draft",
+          "standard",
+          "final"
+        ],
+        "extra": [
+          "preview"
+        ]
+      },
+      "keywords": []
+    },
+    "human-director": {
+      "title": "Human Director: prompt -> script -> multi-shot human film",
+      "makes": "video",
+      "workflow": "motion-human-director.yml",
+      "best_for": "realistic people acting out a short story (Hindi / Hinglish / English prompt)",
+      "options": {
+        "quality": [
+          "draft",
+          "standard",
+          "final"
+        ],
+        "extra": [
+          "review_only",
+          "use_llm"
+        ]
+      },
+      "keywords": [
+        "realistic",
+        "real human",
+        "human",
+        "ladka",
+        "ladki",
+        "aadmi",
+        "aurat",
+        "walks",
+        "chalta",
+        "chalti",
+        "wave",
+        "jacket",
+        "gali",
+        "street",
+        "person",
+        "man",
+        "woman"
+      ]
+    },
+    "human-spec": {
+      "title": "Human Spec: spec.json -> multi-shot human video",
+      "makes": "video",
+      "workflow": "motion-human-spec.yml",
+      "best_for": "rendering a reviewed spec.json from Human Director",
+      "options": {
+        "quality": [
+          "draft",
+          "standard",
+          "final"
+        ]
+      },
+      "keywords": []
+    },
+    "human-inspect": {
+      "title": "Human Inspect: QA stills / sheets / measure",
+      "makes": "stills",
+      "workflow": "motion-human-inspect.yml",
+      "best_for": "checking hands, faces, cameras before a full render",
+      "options": {
+        "extra": [
+          "jobs"
+        ]
+      },
+      "keywords": []
+    }
+  }
+}

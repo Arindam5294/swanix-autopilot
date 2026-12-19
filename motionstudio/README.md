@@ -1,107 +1,133 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="MOTION STUDIO: prompt in, video out" width="100%"/>
+<img src="assets/banner.svg" alt="SWANIX MOTION STUDIOS" width="100%"/>
 
-<br/>
+# 🎬 Swanix Motion Studios
 
-[![Run workflow](https://img.shields.io/badge/▶_Run_workflow-Motion_Studio-8b5cf6?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-studio.yml)
-[![Free runner](https://img.shields.io/badge/runs_on-free_GitHub_runner-3cf2a6?style=for-the-badge&logo=github&logoColor=black)](#-how-to-run-from-your-phone)
-[![Engines](https://img.shields.io/badge/engines-7-1e90ff?style=for-the-badge)](#-engines)
-[![Tools](https://img.shields.io/badge/tools-50%2B-ff5e3a?style=for-the-badge)](#-the-toolbox)
+### Every Motion Studio tool. One workflow. One prompt in, a finished film in your Telegram.
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![Node](https://img.shields.io/badge/Node-22-339933?logo=nodedotjs&logoColor=white)
-![Remotion](https://img.shields.io/badge/Remotion-4.0-0B84F3)
-![Manim](https://img.shields.io/badge/Manim-0.22-ECE7E2)
-![GSAP](https://img.shields.io/badge/GSAP-3.15-88CE02?logo=greensock&logoColor=black)
-![three.js](https://img.shields.io/badge/three.js-r180-000000?logo=threedotjs)
-![FFmpeg](https://img.shields.io/badge/FFmpeg-✓-007808?logo=ffmpeg&logoColor=white)
-![GPU](https://img.shields.io/badge/GPU-optional-lightgrey)
+[![Run Swanix Motion Studios](https://img.shields.io/badge/▶_Run-Swanix_Motion_Studios-8b5cf6?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/swanix-motion-studios.yml)
+[![Workflow](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/swanix-motion-studios.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/swanix-motion-studios.yml)
+![Tools](https://img.shields.io/badge/tools-7-ff5e3a?style=for-the-badge)
+![Engines](https://img.shields.io/badge/engines-9-1e90ff?style=for-the-badge)
+![Cost](https://img.shields.io/badge/cost-%240-3cf2a6?style=for-the-badge)
+![Delivery](https://img.shields.io/badge/delivery-Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
 
-### Type a prompt. Press a button. Get a finished, voiced, captioned MP4.
-
-**Motion Studio** writes the storyboard with Gemini, animates it with Remotion / Manim / Motion Canvas / three.js / HyperFrames,
-voices it with Kokoro, captions it with WhisperX, scores it, and sends the MP4 to your Telegram. All on a free GitHub runner.
-
-<img src="assets/demo.gif" alt="Local test render: threejs engine, demo storyboard, edge-tts voice, faster-whisper captions" width="560"/>
-<br/><sub>Real test render from the sandbox: <code>--engine threejs --voice edge-tts</code>, built-in demo storyboard (no API key), CPU only.</sub>
+<img src="assets/readme/hero.gif" alt="Hero shot rendered from a JSON brief" width="300"/>
 
 </div>
 
-<img src="assets/divider.svg" width="100%" alt=""/>
+## ✨ What's new
 
-<div align="center">
+Seven separate Motion workflows are now **one master tool, Swanix Motion Studios**:
 
-<img src="assets/readme/hero-header.svg" alt="Motion Studio by Swanix Labs: launch videos from code. No AI slop." width="100%"/>
+- **One workflow** (`swanix-motion-studios.yml`) replaces `motion-studio`, `motion-cinema`, `motion-fx`, `motion-human`, `motion-human-director`, `motion-human-spec` and `motion-human-inspect`.
+- **`tool: auto`** reads your prompt and picks the right tool: explainers go to Studio, skits and memes to Cinema, shatter / fire / lightning to FX, realistic people to Human Director, JSON briefs to the tool that reads them.
+- **One set of inputs** for everything (prompt, engine, style, aspect, duration, quality, voice, music, extra). The router translates them into each tool's own options.
+- **Every finished file goes to Telegram**: the film, contact sheets, stills, shot lists. Over 50 MB you get the download link instead. A run that fails sends you its log link.
+- **Mix and match**: any engine with any voice, any look, any music, any aspect. Human Director can stop at the script for review or go straight to the multi-shot film.
 
-<img src="assets/readme/hero.gif" alt="Hero shot: a neon-suited runner bursts through glass in slow motion with lightning, afterimages and sparks, rendered in Blender from a JSON brief" width="300"/>
+## 🧰 The tools
 
-**Launch videos from code. No AI slop.** Every frame here is rendered from a JSON brief: real physics, real light, zero AI imagery.
+| Tool | Makes | Best for | Picks from your prompt when it says… |
+|---|---|---|---|
+| 🎞️ **studio** | voiced, captioned MP4 | explainers, facts, maths, space, footage stories | how, why, explain, facts, top 10 |
+| 🎭 **cinema** | character film with cinematography | skits, memes, relatable reels, Hinglish stories | story, skit, meme, bhai, dost, party |
+| 💥 **fx** | physics + particles + film post | hero shots, glass shatter, lightning, fire, smoke | shatter, explosion, lightning, fire, slow motion |
+| 🧍 **human** | one realistic Blender human shot | a single shot from a human JSON brief | a JSON brief with `human` / `mocap` |
+| 🎬 **human-director** | script → multi-shot human film | real-looking people acting out a story | ladka, ladki, walks, street, realistic |
+| 📜 **human-spec** | multi-shot film from a spec.json | rendering a reviewed Director script | a JSON spec with `characters` + `scenes` |
+| 🔍 **human-inspect** | QA stills, sheets, measurements | checking hands, faces, cameras before a long render | (pick it yourself) |
 
-[![Motion FX](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-fx.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-fx.yml)
-[![Motion Cinema](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-cinema.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-cinema.yml)
-[![Motion Studio](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-studio.yml/badge.svg)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-studio.yml)
-<br/>
-![Cost](https://img.shields.io/badge/cost-%240-3cf2a6?style=flat-square)
-![AI imagery](https://img.shields.io/badge/AI_imagery-none-ff7a1a?style=flat-square)
-![Blender](https://img.shields.io/badge/Blender-4.3_Cycles-e87d0d?style=flat-square&logo=blender&logoColor=white)
-![Remotion](https://img.shields.io/badge/Remotion-three.js-0B84F3?style=flat-square)
+### Engines inside the tools
 
-</div>
+| Engine | Tool | Best for |
+|---|---|---|
+| `remotion` | studio | punchy explainers and shorts (default, universal fallback) |
+| `threejs` | studio | space, science, products |
+| `manim` | studio | maths, diagrams, proofs |
+| `motion-canvas` | studio | crisp vector motion |
+| `hyperframes` | studio | HTML/CSS motion graphics |
+| `montage` | studio | stock footage / Commons photo stories |
+| `veo` | studio | photoreal AI clips (paid Gemini tier) |
+| `fx` | fx | Remotion + three.js physics, particles, shaders |
+| `blender` | fx | Blender 4.3 Cycles hero shots (slow, opt-in) |
+
+## 🚀 How to run (phone works)
+
+1. **Actions → Swanix Motion Studios → Run workflow**.
+2. Type your **prompt** (or paste a JSON brief / repo path). Leave **tool = auto**, or pick one.
+3. Tap **Run workflow**. Telegram tells you it started, then sends the finished film.
+
+| Input | What it does |
+|---|---|
+| `tool` | auto · studio · cinema · fx · human · human-director · human-spec · human-inspect |
+| `prompt` | the idea, a script, or a JSON brief / repo path |
+| `engine` | studio: auto, remotion, manim, motion-canvas, threejs, hyperframes, montage, veo · fx: fx, blender |
+| `style` | cinema characters: blocky, cartoon, papercraft |
+| `aspect` | 9:16, 16:9, 1:1 |
+| `duration` | target seconds (0 = follow the script) |
+| `quality` | auto, draft, standard, high (fx hero / human final), gpu (self-hosted GPU runner) |
+| `voice` | auto, kokoro, edge-tts, chatterbox, none |
+| `music` | auto, none, a catalog key, or a URL |
+| `extra` | advanced JSON, e.g. `{"captions": false, "look": "noir", "sfx": "on", "render": false, "jobs": [...]}` |
+
+<details>
+<summary><b>Examples</b></summary>
+
+| Prompt | Goes to |
+|---|---|
+| `How black holes bend time, in 30 seconds` | studio |
+| `In this town, everybody is partying... except me. Kyunki mera GATE hai bhai.` | cinema |
+| `Glass shatters in slow motion with lightning` | fx (the free LLM chain writes the FX brief) |
+| `Ek ladka red jacket mein gali mein chalta hai, phir dost ko wave karta hai` | human-director |
+| `motionstudio/examples/human_walk.json` | human |
+| `motionstudio/examples/human_demo_spec.json` | human-spec |
+
+</details>
+
+### Run it locally
+
+```bash
+python motionstudio/swanix_studios.py list                                  # every tool and its options
+python motionstudio/swanix_studios.py route --prompt "Glass shatters"       # which tool + settings it would use
+python motionstudio/swanix_studios.py run --tool studio --prompt "How black holes bend time"
+```
+
+## 🗺️ How it fits together
+
+```mermaid
+flowchart LR
+    P([📝 Prompt / JSON]) --> R{🧭 route<br/>tool = auto?}
+    R -->|explainer| S[🎞️ Studio<br/>7 engines]
+    R -->|story / meme| C[🎭 Cinema]
+    R -->|vfx| F[💥 FX<br/>fx / blender]
+    R -->|human brief| H[🧍 Human]
+    R -->|human story| D[🎬 Human Director] --> HS[📜 Human Spec]
+    R -->|spec.json| HS
+    R -->|QA| I[🔍 Human Inspect]
+    S & C & F & H & HS & I & D --> T([📲 Telegram + 📦 Artifact])
+```
 
 ## ✨ The effects
 
 | | Effect | Brief |
 |:-:|---|---|
-| <img src="assets/readme/fx-shake.gif" width="150"/> | **Camera shake**: real handheld captures (Camera Shakify CC0 data) plus a kick on every hit | `"shake": {"style": "run", "amount": 0.7}` |
-| <img src="assets/readme/fx-afterimage.gif" width="150"/> | **Afterimage trail**: glowing speed ghosts that fade behind a moving body | `"fx": {"afterimage": {"every": 2, "count": 7, "color": "#22e6ff"}}` |
-| <img src="assets/readme/fx-lightning.gif" width="150"/> | **Lightning**: branching bolts, flash light, sky flash, debris, electric arcs on the body | `"fx": {"lightning": {"strikes": [0.7, 2.35, 4.1], "arcs": true}}` |
-| <img src="assets/readme/fx-shatter.gif" width="150"/> | **Glass shatter**: Voronoi shards cleaned with PyMeshFix + PyMeshLab, slow motion | `"physics": [{"type": "shatter", "at": 2.35, "pieces": 56}], "slowmo": [{"from": 2.1, "to": 3.4, "rate": 0.28}]` |
-| <img src="assets/readme/fx-character.gif" width="150"/> | **Character**: MakeHuman CC0 body, own rig + run cycle, neon / toon / silhouette styles | `"character": {"body": "male", "build": "athletic", "style": "neon", "action": "run"}` |
-| <img src="assets/readme/fx-smoke-fire.gif" width="150"/> | **Fire, smoke, sparks** (three.quarks) with Rapier physics | `"particles": [{"preset": "fire"}, {"preset": "smoke", "rate": 0.7}]` |
-| <img src="assets/readme/fx-post.gif" width="150"/> | **Film post**: bloom, depth of field, glass bevels, glowing grid floor, grade | `"post": {"bloom": 1.0, "dof": {"focus": 8}, "vignette": 0.5}` |
+| <img src="assets/readme/fx-shake.gif" width="150"/> | **Camera shake** | `"shake": {"style": "run", "amount": 0.7}` |
+| <img src="assets/readme/fx-afterimage.gif" width="150"/> | **Afterimage trail** | `"fx": {"afterimage": {"every": 2, "count": 7, "color": "#22e6ff"}}` |
+| <img src="assets/readme/fx-lightning.gif" width="150"/> | **Lightning** | `"fx": {"lightning": {"strikes": [0.7, 2.35, 4.1], "arcs": true}}` |
+| <img src="assets/readme/fx-shatter.gif" width="150"/> | **Glass shatter** | `"physics": [{"type": "shatter", "at": 2.35, "pieces": 56}]` |
+| <img src="assets/readme/fx-character.gif" width="150"/> | **Character** | `"character": {"body": "male", "style": "neon", "action": "run"}` |
+| <img src="assets/readme/fx-smoke-fire.gif" width="150"/> | **Fire, smoke, sparks** | `"particles": [{"preset": "fire"}, {"preset": "smoke"}]` |
+| <img src="assets/readme/fx-post.gif" width="150"/> | **Film post** | `"post": {"bloom": 1.0, "dof": {"focus": 8}, "vignette": 0.5}` |
 
-## 🚀 Quick start
+## 🔐 Secrets
 
-1. Open **Actions → Motion FX → Run workflow**.
-2. Brief: `motionstudio/examples/blender_hero.json` (the hero shot above) or `motionstudio/examples/fx_demo.json`, or paste your own JSON.
-3. Wait for the run, then download the `motion-fx-<run id>` artifact: MP4, contact sheet, brief and credits.
-
-```bash
-# locally
-python motionstudio/fx_run.py --brief motionstudio/examples/blender_hero.json   # needs Blender 4.3+
-python motionstudio/fx_run.py --brief motionstudio/examples/fx_demo.json        # needs Node 22 (Remotion)
-```
-
-<div align="center"><sub>Built by <b>Swanix Labs</b> · licences of every tool are listed in <a href="#-credits--licences">Credits & licences</a></sub></div>
+`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (delivery), `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` (free LLM chain, optional: a built-in fallback always works), `PEXELS_API_KEY` / `PIXABAY_API_KEY` (montage, optional), `COMFYUI_URL` (GPU hooks, optional).
 
 ---
 
-## ⚡ How to run (from your phone)
-
-1. Open the repo in the GitHub app or browser → **Actions** tab.
-2. Tap **Motion Studio (prompt → MP4)** in the workflow list.
-3. Tap **Run workflow** (top right; on mobile it is under the `…` / "Run workflow" button).
-4. Type your **prompt**, leave the rest on defaults (or pick an engine), tap the green **Run workflow**.
-5. In about 6–15 minutes the video lands in **Telegram** (if `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` are set) and always under the run's **Artifacts** (`motion-studio-<run id>`).
-
-> 💡 **First run** downloads models and a headless browser (~3–4 min extra). Later runs hit the cache.
-
-<details>
-<summary><b>Run it locally / in Codespaces</b></summary>
-
-```bash
-sudo apt-get install -y ffmpeg espeak-ng
-pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0 torchvision==0.23.0
-pip install -r motionstudio/requirements.txt
-(cd motionstudio/web && npm ci)
-python motionstudio/run.py --prompt "How black holes bend time" --engine remotion --voice kokoro --duration 30 --deliver artifact
-# -> motionstudio/out/motion-studio.mp4
-```
-No API key? It still works: the built-in demo storyboard is used.
-</details>
-
-<img src="assets/divider.svg" width="100%" alt=""/>
+# 📚 Reference (tool internals)
 
 ## 🎞️ Pipeline
 
@@ -253,10 +279,10 @@ Every engine renders the **same storyboard**, so switching engines never changes
 
 **A second button for character films:** rigged 3D characters, lip-sync, a director that plans real camera work,
 and a film-grade picture pipeline. Workflow: **Actions → Motion Cinema (characters + cinematography → MP4)**
-([`.github/workflows/motion-cinema.yml`](../.github/workflows/motion-cinema.yml)). CPU-only free runner, zero paid APIs,
+([`.github/workflows/swanix-motion-studios.yml`](../.github/workflows/swanix-motion-studios.yml)). CPU-only free runner, zero paid APIs,
 no AI imagery, no generated music. Motion Studio's own button and engines are unchanged.
 
-[![Run Motion Cinema](https://img.shields.io/badge/▶_Run_workflow-Motion_Cinema-ff2bd6?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/motion-cinema.yml)
+[![Run Motion Cinema](https://img.shields.io/badge/▶_Run-Swanix_Motion_Studios_(tool=cinema)-ff2bd6?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Arindam5294/swanix-autopilot/actions/workflows/swanix-motion-studios.yml)
 
 ```
 brief / JSON script
@@ -316,7 +342,7 @@ Skipped on purpose: ComfyUI / LTX-Video (AI imagery, GPU), any generated music. 
 
 ## 💥 Motion FX
 
-A third button, **Motion FX** (`.github/workflows/motion-fx.yml`), plus an FX layer that Motion Cinema shots can use.
+A third button, **Motion FX** (`.github/workflows/swanix-motion-studios.yml`), plus an FX layer that Motion Cinema shots can use.
 It runs on the free CPU-only GitHub runner and costs nothing: no paid APIs, no AI imagery and no generated music.
 
 ```bash
@@ -426,7 +452,7 @@ workflow. `gpu_hooks.ai_hook(name, brief_hooks)` returns True only when the brie
 
 ## 🧍 Motion Human (opt-in realistic human test)
 
-A separate **Motion Human** workflow (`.github/workflows/motion-human.yml`) renders a believable person in Blender instead of
+A separate **Motion Human** workflow (`.github/workflows/swanix-motion-studios.yml`) renders a believable person in Blender instead of
 the code-built primitive characters. It is opt-in only: no existing engine, workflow or default changes.
 
 - **Human**: MakeHuman base mesh + default skeleton/weights and MakeHuman system assets (skin `young_caucasian_male2`, high-poly
@@ -480,8 +506,8 @@ motionstudio/
 ├── mc/               # Motion Canvas-style scene + Revideo headless renderer
 ├── manim/scenes.py   # Manim scene that plays a plan
 ├── cinema/           # Motion Cinema: design · director · voice/lip-sync · beats · music · finish
-├── cinema_run.py     # Motion Cinema CLI (= motion-cinema.yml inputs)
-├── fx_run.py         # Motion FX CLI (= motion-fx.yml): physics, particles, shaders, film post, SFX
+├── cinema_run.py     # Motion Cinema CLI (= swanix-motion-studios.yml inputs)
+├── fx_run.py         # Motion FX CLI (= swanix-motion-studios.yml): physics, particles, shaders, film post, SFX
 ├── blender/scene.py  # opt-in Blender headless engine (Cycles CPU + Bullet; Physika shatter opt-in via blender/physika_bake.py)
 ├── examples/         # fx_demo.json
 ├── web/src/fx/       # Rapier physics · three.quarks particles · shader backgrounds · FX composition

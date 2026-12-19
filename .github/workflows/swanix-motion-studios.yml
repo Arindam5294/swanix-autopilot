@@ -1,0 +1,1084 @@
+# Swanix Motion Studios: the one master workflow. Every Motion Studio tool (Studio's 7 engines, Cinema, FX,
+# Human, Human Director, Human Spec, Human Inspect) runs from here; the route job picks the tool and normalises
+# the inputs, then only that tool's jobs run. Every final file is sent to Telegram and uploaded as an artifact.
+# Generated from the old per-tool workflows; edit this file directly from now on.
+name: Swanix Motion Studios (one prompt -> any video)
+on:
+  workflow_dispatch:
+    inputs:
+      tool:
+        description: Tool (auto picks from the prompt)
+        type: choice
+        default: auto
+        options:
+        - auto
+        - studio
+        - cinema
+        - fx
+        - human
+        - human-director
+        - human-spec
+        - human-inspect
+      prompt:
+        description: Prompt, script, or JSON brief / repo path (fx, human, human-spec, human-inspect)
+        required: true
+        default: How black holes bend time, in 30 seconds
+      engine:
+        description: 'studio: auto|remotion|manim|motion-canvas|threejs|hyperframes|montage|veo · fx: auto|fx|blender'
+        type: choice
+        default: auto
+        options:
+        - auto
+        - remotion
+        - manim
+        - motion-canvas
+        - threejs
+        - hyperframes
+        - montage
+        - veo
+        - fx
+        - blender
+      style:
+        description: cinema character style
+        type: choice
+        default: blocky
+        options:
+        - blocky
+        - cartoon
+        - papercraft
+      aspect:
+        description: 'Aspect ratio (cinema: 9:16 / 16:9)'
+        type: choice
+        default: '9:16'
+        options:
+        - '9:16'
+        - '16:9'
+        - '1:1'
+      duration:
+        description: Target seconds (0 = follow the script)
+        default: '30'
+      quality:
+        description: auto | draft | standard | high (fx hero, human final) | gpu (cinema, self-hosted GPU)
+        type: choice
+        default: auto
+        options:
+        - auto
+        - draft
+        - standard
+        - high
+        - gpu
+      voice:
+        description: Voiceover
+        type: choice
+        default: auto
+        options:
+        - auto
+        - kokoro
+        - edge-tts
+        - chatterbox
+        - none
+      music:
+        description: auto | none | catalog key | URL
+        default: auto
+      extra:
+        description: Advanced JSON, e.g. {"captions":false,"look":"noir","sfx":"on","render":true,"jobs":[...]}
+        default: '{}'
+permissions:
+  contents: write
+concurrency:
+  group: swanix-motion-studios-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  route:
+    name: route · pick the tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      cfg: ${{ steps.r.outputs.cfg }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Route the request to a tool
+      id: r
+      env:
+        TOOL: ${{ inputs.tool }}
+        PROMPT: ${{ inputs.prompt }}
+        ENGINE: ${{ inputs.engine }}
+        STYLE: ${{ inputs.style }}
+        ASPECT: ${{ inputs.aspect }}
+        DURATION: ${{ inputs.duration }}
+        QUALITY: ${{ inputs.quality }}
+        VOICE: ${{ inputs.voice }}
+        MUSIC: ${{ inputs.music }}
+        EXTRA: ${{ inputs.extra }}
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: python3 motionstudio/swanix_studios.py route --github-output
+  studio-render:
+    runs-on: ${{ fromJSON(needs.route.outputs.cfg).runner == 'self-hosted-gpu' && fromJSON('["self-hosted","gpu"]') || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      COMFYUI_URL: ${{ secrets.COMFYUI_URL }}
+      HF_HOME: ${{ github.workspace }}/.hf-cache
+      MS_RUNNER: ${{ fromJSON(needs.route.outputs.cfg).runner }}
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: '1'
+      DISABLE_TELEMETRY: 'true'
+    steps:
+    - uses: actions/checkout@v4
+    - name: Python 3.10 for Spleeter
+      if: fromJSON(needs.route.outputs.cfg).audio_url != ''
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    - name: Install Spleeter
+      if: fromJSON(needs.route.outputs.cfg).audio_url != ''
+      run: |
+        python -m venv "$RUNNER_TEMP/spleeter"
+        "$RUNNER_TEMP/spleeter/bin/pip" install -q spleeter==2.4.2 || echo "::warning::Spleeter install failed; the audio is used without stem separation"
+        if [ -x "$RUNNER_TEMP/spleeter/bin/spleeter" ]; then echo "SPLEETER_BIN=$RUNNER_TEMP/spleeter/bin/spleeter" >> "$GITHUB_ENV"; fi
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: motionstudio/requirements*.txt
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: |
+          motionstudio/web/package-lock.json
+          motionstudio/mc/package-lock.json
+    - name: Cache models (Kokoro, Whisper) and the Remotion browser
+      uses: actions/cache@v4
+      with:
+        path: |
+          .hf-cache
+          ~/.cache/huggingface
+          motionstudio/web/node_modules/.remotion
+        key: ms-models-v1-${{ runner.os }}-${{ hashFiles('motionstudio/requirements*.txt', 'motionstudio/web/package-lock.json') }}
+        restore-keys: ms-models-v1-${{ runner.os }}-
+    - name: System packages
+      env:
+        IN_ENGINE: ${{ fromJSON(needs.route.outputs.cfg).engine }}
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core
+        if [ "$IN_ENGINE" = "manim" ] || [ "$IN_ENGINE" = "auto" ]; then
+          sudo apt-get install -y -qq libcairo2-dev libpango1.0-dev pkg-config
+        fi
+    - name: Python packages (CPU torch first, so nothing pulls CUDA wheels)
+      env:
+        IN_ENGINE: ${{ fromJSON(needs.route.outputs.cfg).engine }}
+        IN_CAPTIONS: ${{ fromJSON(needs.route.outputs.cfg).captions }}
+      run: |
+        python -m pip install -q --upgrade pip
+        pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0 torchvision==0.23.0
+        pip install -q -r motionstudio/requirements.txt
+        if [ "$IN_CAPTIONS" = "true" ]; then
+          pip install -q -r motionstudio/requirements-asr.txt || echo "::warning::WhisperX unavailable; captions use faster-whisper"
+        fi
+        if [ "$IN_ENGINE" = "manim" ] || [ "$IN_ENGINE" = "auto" ]; then
+          pip install -q manim==0.22.1 || echo "::warning::manim install failed; the manim engine falls back to Remotion"
+        fi
+    - name: Node packages (Remotion, GSAP, anime.js, pixi.js, rough.js, three.js)
+      working-directory: motionstudio/web
+      run: npm ci --no-audit --no-fund --loglevel=error && npx remotion browser ensure
+    - name: Node packages (Motion Canvas via Revideo)
+      if: fromJSON(needs.route.outputs.cfg).engine == 'motion-canvas'
+      working-directory: motionstudio/mc
+      run: npm ci --no-audit --no-fund --loglevel=error
+    - name: Make the video
+      env:
+        GH_TOKEN: ${{ github.token }}
+        IN_PROMPT: ${{ fromJSON(needs.route.outputs.cfg).prompt }}
+        IN_ENGINE: ${{ fromJSON(needs.route.outputs.cfg).engine }}
+        IN_VOICE: ${{ fromJSON(needs.route.outputs.cfg).voice }}
+        IN_ASPECT: ${{ fromJSON(needs.route.outputs.cfg).aspect }}
+        IN_DURATION: ${{ fromJSON(needs.route.outputs.cfg).duration }}
+        IN_MUSIC: ${{ fromJSON(needs.route.outputs.cfg).music }}
+        IN_CAPTIONS: ${{ fromJSON(needs.route.outputs.cfg).captions }}
+        IN_DELIVER: ${{ fromJSON(needs.route.outputs.cfg).deliver }}
+        IN_AUDIO_URL: ${{ fromJSON(needs.route.outputs.cfg).audio_url }}
+      run: |
+        python motionstudio/run.py --prompt "$IN_PROMPT" --engine "$IN_ENGINE" --voice "$IN_VOICE" \
+          --aspect "$IN_ASPECT" --duration "$IN_DURATION" --music "$IN_MUSIC" --captions "$IN_CAPTIONS" \
+          --deliver "$IN_DELIVER" --audio_url "$IN_AUDIO_URL"
+    - name: Upload video + storyboard
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: motion-studio-${{ github.run_id }}
+        path: motionstudio/out/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool studio --dir motionstudio/out
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'studio' }}
+    needs:
+    - route
+    name: studio · render
+  cinema-plan:
+    runs-on: ${{ fromJSON(needs.route.outputs.cfg).quality == 'gpu' && fromJSON('["self-hosted","gpu"]') || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.seg.outputs.matrix }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: motionstudio/requirements-cinema.txt
+    - name: System packages
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg fonts-dejavu-core espeak-ng
+    - name: Python packages
+      env:
+        IN_TTS: ${{ fromJSON(needs.route.outputs.cfg).tts }}
+      run: |
+        python -m pip install -q --upgrade pip
+        pip install -q -r motionstudio/requirements-cinema.txt
+        if [ "$IN_TTS" = "kokoro" ]; then
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 && pip install -q kokoro==0.9.4 || echo "::warning::kokoro unavailable; edge-tts is used"
+        fi
+    - name: Direct (voice, music, shots, segments)
+      env:
+        IN_BRIEF: ${{ fromJSON(needs.route.outputs.cfg).brief }}
+        IN_STYLE: ${{ fromJSON(needs.route.outputs.cfg).style }}
+        IN_ASPECT: ${{ fromJSON(needs.route.outputs.cfg).aspect }}
+        IN_DURATION: ${{ fromJSON(needs.route.outputs.cfg).duration }}
+        IN_VOICEOVER: ${{ fromJSON(needs.route.outputs.cfg).voiceover }}
+        IN_VOICE_URL: ${{ fromJSON(needs.route.outputs.cfg).voice_url }}
+        IN_TTS: ${{ fromJSON(needs.route.outputs.cfg).tts }}
+        IN_MUSIC: ${{ fromJSON(needs.route.outputs.cfg).music }}
+        IN_LOOK: ${{ fromJSON(needs.route.outputs.cfg).look }}
+        IN_QUALITY: ${{ fromJSON(needs.route.outputs.cfg).quality }}
+      run: |
+        Q="$IN_QUALITY"; INTERP=none
+        if [ "$Q" = "gpu" ]; then Q=high; INTERP=rife; fi
+        python motionstudio/cinema_run.py --stage plan --segments 4 --brief "$IN_BRIEF" --style "$IN_STYLE" --aspect "$IN_ASPECT" \
+          --duration "${IN_DURATION:-0}" --voiceover "$IN_VOICEOVER" --voice_url "$IN_VOICE_URL" --tts "$IN_TTS" \
+          --music "${IN_MUSIC:-none}" --look "$IN_LOOK" --quality "$Q" --interp "$INTERP"
+    - id: seg
+      run: echo "matrix=$(python -c 'import json;print(json.dumps([s["seg"] for s in json.load(open("motionstudio/out/cinema/segments.json"))]))')" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: cinema-plan-${{ github.run_id }}
+        path: |
+          motionstudio/out/cinema/
+          mswork/
+        include-hidden-files: true
+        retention-days: 2
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'cinema' }}
+    needs:
+    - route
+    env:
+      MS_WORK: ${{ github.workspace }}/mswork
+      PYTHONUNBUFFERED: '1'
+      DISABLE_TELEMETRY: 'true'
+      HF_HOME: ${{ github.workspace }}/.hf-cache
+    name: cinema · plan
+  cinema-render:
+    needs:
+    - route
+    - cinema-plan
+    runs-on: ${{ fromJSON(needs.route.outputs.cfg).quality == 'gpu' && fromJSON('["self-hosted","gpu"]') || 'ubuntu-latest' }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      matrix:
+        seg: ${{ fromJSON(needs.cinema-plan.outputs.matrix) }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: motionstudio/requirements-cinema.txt
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: motionstudio/web/package-lock.json
+    - name: Cache the Remotion browser
+      uses: actions/cache@v4
+      with:
+        path: motionstudio/web/node_modules/.remotion
+        key: mc-v1-${{ runner.os }}-${{ hashFiles('motionstudio/web/package-lock.json') }}
+        restore-keys: mc-v1-${{ runner.os }}-
+    - name: System + Python packages
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+        python -m pip install -q --upgrade pip
+        pip install -q -r motionstudio/requirements-cinema.txt
+    - uses: actions/download-artifact@v4
+      with:
+        name: cinema-plan-${{ github.run_id }}
+        path: .
+    - name: Node packages (Remotion + three.js)
+      working-directory: motionstudio/web
+      run: npm ci --no-audit --no-fund --loglevel=error && npx remotion browser ensure
+    - name: Render segment ${{ matrix.seg }}
+      timeout-minutes: 290
+      run: python motionstudio/cinema_run.py --stage segment --seg ${{ matrix.seg }}
+    - uses: actions/upload-artifact@v4
+      with:
+        name: cinema-seg-${{ github.run_id }}-${{ matrix.seg }}
+        path: motionstudio/out/cinema/seg_*.mp4
+        retention-days: 2
+    env:
+      MS_WORK: ${{ github.workspace }}/mswork
+      PYTHONUNBUFFERED: '1'
+      DISABLE_TELEMETRY: 'true'
+      HF_HOME: ${{ github.workspace }}/.hf-cache
+    name: cinema · render
+  cinema-stitch:
+    needs:
+    - route
+    - cinema-plan
+    - cinema-render
+    runs-on: ${{ fromJSON(needs.route.outputs.cfg).quality == 'gpu' && fromJSON('["self-hosted","gpu"]') || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    env:
+      MS_WORK: ${{ github.workspace }}/mswork
+      PYTHONUNBUFFERED: '1'
+      DISABLE_TELEMETRY: 'true'
+      HF_HOME: ${{ github.workspace }}/.hf-cache
+      MS_RUNNER: ${{ fromJSON(needs.route.outputs.cfg).quality == 'gpu' && 'self-hosted-gpu' || 'ubuntu-latest' }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: motionstudio/requirements-cinema.txt
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: motionstudio/web/package-lock.json
+    - name: System packages
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+    - name: Python packages
+      env:
+        IN_QUALITY: ${{ fromJSON(needs.route.outputs.cfg).quality }}
+      run: |
+        python -m pip install -q --upgrade pip
+        pip install -q -r motionstudio/requirements-cinema.txt
+        if [ "$IN_QUALITY" = "gpu" ]; then
+          pip install -q realesrgan opencv-python-headless || echo "::warning::Real-ESRGAN unavailable; lanczos upscale is used"
+        fi
+    - name: Node packages (Tone.js SFX pass)
+      working-directory: motionstudio/web
+      run: npm ci --no-audit --no-fund --loglevel=error
+    - uses: actions/download-artifact@v4
+      with:
+        name: cinema-plan-${{ github.run_id }}
+        path: .
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: cinema-seg-${{ github.run_id }}-*
+        path: motionstudio/out/cinema/
+        merge-multiple: true
+    - name: Stitch (concat + upscale/RIFE + music + mux)
+      run: python motionstudio/cinema_run.py --stage finish
+    - name: Upload the MP4 + shot list + credits
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: motion-cinema-${{ github.run_id }}
+        path: |
+          motionstudio/out/cinema/motion-cinema.mp4
+          motionstudio/out/cinema/shotlist.md
+          motionstudio/out/cinema/credits.txt
+          motionstudio/out/cinema/film.json
+          motionstudio/out/cinema/report.json
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool cinema --dir motionstudio/out/cinema
+    name: cinema · stitch
+  fx-prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      engine: ${{ steps.r.outputs.engine }}
+      chunks: ${{ steps.r.outputs.chunks }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: Resolve the brief
+      id: r
+      env:
+        IN_BRIEF: ${{ fromJSON(needs.route.outputs.cfg).brief }}
+        IN_ENGINE: ${{ fromJSON(needs.route.outputs.cfg).engine }}
+        IN_SFX: ${{ fromJSON(needs.route.outputs.cfg).sfx }}
+        IN_MUSIC: ${{ fromJSON(needs.route.outputs.cfg).music }}
+        IN_QUALITY: ${{ fromJSON(needs.route.outputs.cfg).quality }}
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib, subprocess
+        b = os.environ["IN_BRIEF"].strip()
+        fx = json.loads(pathlib.Path(b).read_text() if not b.startswith("{") else b)
+        if os.environ["IN_ENGINE"] != "brief": fx["engine"] = os.environ["IN_ENGINE"]
+        s = os.environ["IN_SFX"]
+        if s != "brief": fx["sfx"] = {"on": True, "impacts": "impacts", "off": False}[s]
+        m = os.environ["IN_MUSIC"].strip()
+        if m and m != "brief": fx["music"] = m
+        q = os.environ.get("IN_QUALITY", "brief")
+        if q and q != "brief":
+            fx.setdefault("blender", {})["quality"] = q; fx["blender"].pop("samples", None); fx["blender"].pop("scale", None)
+        pathlib.Path("fx_brief.json").write_text(json.dumps(fx))
+        eng = fx.get("engine", "fx")
+        chunks = subprocess.run(["python3", "motionstudio/fx_run.py", "--stage", "chunks", "--brief", "fx_brief.json"],
+                                capture_output=True, text=True).stdout.strip().splitlines()[-1] if eng == "blender" else "[]"
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"engine={eng}\nchunks={chunks}\n")
+        print("engine:", eng, "chunks:", chunks, "sfx:", fx.get("sfx", False), "music:", fx.get("music", "none"))
+        PY
+    - uses: actions/upload-artifact@v4
+      with:
+        name: fx-brief-${{ github.run_id }}
+        path: fx_brief.json
+        retention-days: 2
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'fx' }}
+    needs:
+    - route
+    env:
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: '1'
+    name: fx · prep
+  fx-render:
+    needs:
+    - route
+    - fx-prep
+    if: needs.fx-prep.outputs.engine != 'blender'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: fx-brief-${{ github.run_id }}
+        path: /tmp
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: motionstudio/requirements-cinema.txt
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: motionstudio/web/package-lock.json
+    - name: Cache the Remotion browser
+      uses: actions/cache@v4
+      with:
+        path: motionstudio/web/node_modules/.remotion
+        key: mfx-v1-${{ runner.os }}-${{ hashFiles('motionstudio/web/package-lock.json') }}
+        restore-keys: mfx-v1-${{ runner.os }}-
+    - name: System packages
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+    - name: Python packages
+      run: |
+        python -m pip install -q --upgrade pip
+        pip install -q -r motionstudio/requirements-cinema.txt
+    - name: Node packages (Remotion, three.js, Rapier, three.quarks, postprocessing, Tone.js)
+      working-directory: motionstudio/web
+      run: npm ci --no-audit --no-fund --loglevel=error && npx remotion browser ensure
+    - name: Render
+      run: python motionstudio/fx_run.py --brief /tmp/fx_brief.json
+    - name: Upload the MP4 + brief + credits
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: motion-fx-${{ github.run_id }}
+        path: motionstudio/out/fx/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool fx --dir motionstudio/out/fx
+    env:
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: '1'
+    name: fx · render
+  fx-blender:
+    needs:
+    - route
+    - fx-prep
+    if: needs.fx-prep.outputs.engine == 'blender'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      max-parallel: 10
+      matrix:
+        range: ${{ fromJSON(needs.fx-prep.outputs.chunks) }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: fx-brief-${{ github.run_id }}
+        path: /tmp
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Cache Blender
+      uses: actions/cache@v4
+      with:
+        path: ~/blender
+        key: blender-4.3.2-linux-x64
+    - name: Blender 4.3 + free mesh tools
+      run: |
+        if [ ! -x ~/blender/blender ]; then
+          mkdir -p ~/blender; F=blender-4.3.2-linux-x64.tar.xz; SHA=4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6
+          for M in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release \
+                   https://ftp.halifax.rwth-aachen.de/blender/release https://mirror.clarkson.edu/blender/release \
+                   https://ftp.nluug.nl/pub/graphics/blender/release; do
+            curl -sSfL -A "Mozilla/5.0 (motionstudio CI)" --retry 2 -o /tmp/$F "$M/Blender4.3/$F" \
+              && echo "$SHA  /tmp/$F" | sha256sum -c - && break
+            echo "::warning::mirror $M failed"; rm -f /tmp/$F
+          done
+          if [ -f /tmp/$F ]; then tar xJf /tmp/$F -C ~/blender --strip-components=1 && rm /tmp/$F
+          else
+            echo "::warning::no Blender 4.3 mirror reachable; using the distro package"
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends blender && ln -sf "$(command -v blender)" ~/blender/blender
+          fi
+        fi
+        echo "MS_BLENDER=$HOME/blender/blender" >> "$GITHUB_ENV"
+        ~/blender/blender --version | head -1
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq libgl1 libopengl0 libegl1 libxkbcommon0 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1
+        # GPL tools are installed at run time, never vendored: Voronoi shards cleaned with PyMeshFix + PyMeshLab
+        pip install -q "numpy<3" "scipy>=1.11" "pymeshfix>=0.17" "pymeshlab>=2023.12" pillow
+        # Opt-in Physika shatter ("engine": "physika" in the brief): pip-installed at run time, never vendored.
+        # Only its plain-Python API runs (engine MIT OR Apache-2.0); the GPL Blender add-on is not installed.
+        if grep -q '"physika"' /tmp/fx_brief.json; then
+          pip install -q "physika==0.2.1" && python -c "import physika; print('physika ready')" \
+            || echo "::warning::physika install failed; the shatter falls back to Blender's Bullet bake"
+        fi
+        # Opt-in Manifold fracture ("fracture": "manifold" on a shatter): manifold3d (Apache-2.0), pip-installed at run time.
+        if grep -q '"manifold"' /tmp/fx_brief.json; then
+          pip install -q "manifold3d==4.0.0" && python -c "import manifold3d; print('manifold3d ready')" \
+            || echo "::warning::manifold3d install failed; the shatter falls back to the default Voronoi fracture"
+        fi
+    - name: Render frames ${{ matrix.range }}
+      timeout-minutes: 290
+      run: python motionstudio/fx_run.py --stage frames --brief /tmp/fx_brief.json --range "${{ matrix.range }}" --frames_dir /tmp/frames
+    - uses: actions/upload-artifact@v4
+      with:
+        name: fx-frames-${{ github.run_id }}-${{ strategy.job-index }}
+        path: /tmp/frames/
+        retention-days: 2
+    env:
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: '1'
+    name: fx · blender
+  fx-blender-encode:
+    needs:
+    - route
+    - fx-prep
+    - fx-blender
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: fx-brief-${{ github.run_id }}
+        path: /tmp
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: fx-frames-${{ github.run_id }}-*
+        path: /tmp/frames
+        merge-multiple: true
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: motionstudio/requirements-cinema.txt
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: motionstudio/web/package-lock.json
+    - name: System + Python packages
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+        python -m pip install -q --upgrade pip
+        pip install -q -r motionstudio/requirements-cinema.txt pillow
+    - name: Node packages (Tone.js SFX, only used when the brief asks)
+      working-directory: motionstudio/web
+      run: npm ci --no-audit --no-fund --loglevel=error
+    - name: Denoise check + encode + SFX/music mix
+      run: |
+        ls /tmp/frames | head -3; echo "$(ls /tmp/frames/f_*.png | wc -l) frames"
+        python motionstudio/fx_run.py --stage encode --brief /tmp/fx_brief.json --frames_dir /tmp/frames
+    - name: Contact sheet
+      run: |
+        ffmpeg -y -loglevel error -i motionstudio/out/fx/motion-fx.mp4 -vf "fps=2,scale=270:-2,tile=5x2" -frames:v 1 motionstudio/out/fx/contact.jpg || true
+    - name: Upload the MP4 + brief + credits
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: motion-fx-${{ github.run_id }}
+        path: motionstudio/out/fx/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool fx --dir motionstudio/out/fx
+    env:
+      MS_WORK: /tmp/motionstudio
+      PYTHONUNBUFFERED: '1'
+    name: fx · blender-encode
+  human-prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.r.outputs.chunks }}
+      preview: ${{ steps.r.outputs.preview }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: Resolve the brief
+      id: r
+      env:
+        IN_BRIEF: ${{ fromJSON(needs.route.outputs.cfg).brief }}
+        IN_QUALITY: ${{ fromJSON(needs.route.outputs.cfg).quality }}
+        IN_PREVIEW: ${{ fromJSON(needs.route.outputs.cfg).preview }}
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib, subprocess
+        b = os.environ["IN_BRIEF"].strip()
+        h = json.loads(pathlib.Path(b).read_text() if not b.startswith("{") else b)
+        q = os.environ["IN_QUALITY"]
+        if q != "brief":
+            h.setdefault("render", {})["quality"] = q
+            for k in ("samples", "scale"): h["render"].pop(k, None)
+        p = os.environ["IN_PREVIEW"].strip()
+        if p and p != "brief":
+            h["preview"] = [] if p in ("none", "off") else [x.strip() for x in p.split(",") if x.strip()]
+        pathlib.Path("human_brief.json").write_text(json.dumps(h))
+        chunks = subprocess.run(["python3", "motionstudio/human_run.py", "--stage", "chunks", "--brief", "human_brief.json"],
+                                capture_output=True, text=True).stdout.strip().splitlines()[-1]
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"chunks={chunks}\npreview={'on' if h.get('preview') else 'off'}\n")
+        print("chunks:", chunks, "preview:", h.get("preview"), "quality:", h.get("render", {}).get("quality"))
+        PY
+    - uses: actions/upload-artifact@v4
+      with:
+        name: human-brief-${{ github.run_id }}
+        path: human_brief.json
+        retention-days: 2
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'human' }}
+    needs:
+    - route
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human · prep
+  human-preview:
+    needs:
+    - route
+    - human-prep
+    if: needs.human-prep.outputs.preview == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-brief-${{ github.run_id }}
+        path: /tmp
+    - name: Blender 4.3.2 + deps
+      run: bash motionstudio/blender/install_blender.sh
+    - name: Stage 1 Workbench + stage 2 EEVEE previews (software OpenGL)
+      run: xvfb-run -a -s "-screen 0 1920x1080x24" python3 motionstudio/human_run.py --stage preview --brief /tmp/human_brief.json
+    - name: Close-up inspection stills (elbow, knee, hand, face)
+      run: python3 motionstudio/human_run.py --stage stills --brief /tmp/human_brief.json
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: human-preview-${{ github.run_id }}
+        path: motionstudio/out/human/
+        if-no-files-found: warn
+        retention-days: 14
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human · preview
+  human-stills:
+    needs:
+    - route
+    - human-prep
+    if: needs.human-prep.outputs.preview != 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-brief-${{ github.run_id }}
+        path: /tmp
+    - name: Blender 4.3.2 + deps
+      run: bash motionstudio/blender/install_blender.sh
+    - name: Close-up inspection stills (elbow, knee, hand, face)
+      run: python3 motionstudio/human_run.py --stage stills --brief /tmp/human_brief.json
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: human-preview-${{ github.run_id }}
+        path: motionstudio/out/human/
+        if-no-files-found: warn
+        retention-days: 14
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human · stills
+  human-render:
+    needs:
+    - route
+    - human-prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      max-parallel: 10
+      matrix:
+        range: ${{ fromJSON(needs.human-prep.outputs.chunks) }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-brief-${{ github.run_id }}
+        path: /tmp
+    - name: Blender 4.3.2 + deps
+      run: bash motionstudio/blender/install_blender.sh
+    - name: Stage 3 Cycles frames ${{ matrix.range }}
+      timeout-minutes: 290
+      run: python3 motionstudio/human_run.py --stage frames --brief /tmp/human_brief.json --range "${{ matrix.range }}" --frames_dir /tmp/frames
+    - uses: actions/upload-artifact@v4
+      with:
+        name: human-frames-${{ github.run_id }}-${{ strategy.job-index }}
+        path: /tmp/frames/
+        retention-days: 2
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human · render
+  human-encode:
+    needs:
+    - route
+    - human-prep
+    - human-render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-brief-${{ github.run_id }}
+        path: /tmp
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: human-frames-${{ github.run_id }}-*
+        path: /tmp/frames
+        merge-multiple: true
+    - name: Encode + contact sheet + credits
+      run: |
+        sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        python3 -m pip install -q pillow
+        echo "$(ls /tmp/frames/f_*.png | wc -l) frames"
+        python3 motionstudio/human_run.py --stage encode --brief /tmp/human_brief.json --frames_dir /tmp/frames
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: motion-human-${{ github.run_id }}
+        path: motionstudio/out/human/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool human --dir motionstudio/out/human
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human · encode
+  hdir-director:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      spec: ${{ steps.spec.outputs.spec }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Director -> spec.json + script.md
+      env:
+        IN_PROMPT: ${{ fromJSON(needs.route.outputs.cfg).prompt }}
+        IN_LLM: ${{ fromJSON(needs.route.outputs.cfg).use_llm }}
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      run: |
+        ARGS=""; [ "$IN_LLM" = "true" ] || ARGS="--no-llm"
+        python3 motionstudio/human/director.py --prompt "$IN_PROMPT" --out motionstudio/out/human_director $ARGS
+        cat motionstudio/out/human_director/script.md >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: human-director-${{ github.run_id }}
+        path: motionstudio/out/human_director/
+        retention-days: 14
+    - name: Hand the spec to the renderer
+      id: spec
+      run: |
+        python3 -c "import json;print('spec='+json.dumps(json.load(open('motionstudio/out/human_director/spec.json')),ensure_ascii=False,separators=(',',':')))" >> "$GITHUB_OUTPUT"
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool human-director --dir motionstudio/out/human_director
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'human-director' }}
+    needs:
+    - route
+    name: human-director · director
+  hspec-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: Plan shots + chunks
+      id: p
+      env:
+        IN_SPEC: ${{ (fromJSON(needs.route.outputs.cfg).spec || needs.hdir-director.outputs.spec) }}
+        IN_Q: ${{ fromJSON(needs.route.outputs.cfg).quality }}
+      run: |
+        printf '%s' "$IN_SPEC" > /tmp/spec_in.txt
+        if [ -f "$IN_SPEC" ]; then cp "$IN_SPEC" spec.json; else cp /tmp/spec_in.txt spec.json; fi
+        C=$(python3 motionstudio/human/render_spec.py --spec spec.json --stage plan --quality "$IN_Q" | tail -1)
+        echo "chunks=$C" >> "$GITHUB_OUTPUT"; echo "$C"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: human-spec-in-${{ github.run_id }}
+        path: |
+          spec.json
+          motionstudio/out/spec/script.md
+        retention-days: 7
+    if: ${{ !cancelled() && !failure() && (fromJSON(needs.route.outputs.cfg).tool == 'human-spec' || (fromJSON(needs.route.outputs.cfg).tool == 'human-director' && fromJSON(needs.route.outputs.cfg).render == 'true')) }}
+    needs:
+    - route
+    - hdir-director
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human-spec · plan
+  hspec-qa:
+    needs:
+    - route
+    - hspec-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-spec-in-${{ github.run_id }}
+        path: /tmp/in
+    - name: Blender 4.3.2 + deps
+      run: bash motionstudio/blender/install_blender.sh
+    - name: Camera safety + framing per shot (no render)
+      run: python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage measure --quality "${{ fromJSON(needs.route.outputs.cfg).quality }}"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: human-spec-qa-${{ github.run_id }}
+        path: motionstudio/out/spec/qa.json
+        retention-days: 14
+    if: ${{ !cancelled() && !failure() && needs.route.result == 'success' && needs.hspec-plan.result == 'success' }}
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human-spec · qa
+  hspec-render:
+    needs:
+    - route
+    - hspec-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      max-parallel: 20
+      matrix:
+        chunk: ${{ fromJSON(needs.hspec-plan.outputs.chunks) }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-spec-in-${{ github.run_id }}
+        path: /tmp/in
+    - name: Blender 4.3.2 + deps
+      run: bash motionstudio/blender/install_blender.sh
+    - name: Cycles frames ${{ matrix.chunk }}
+      timeout-minutes: 290
+      run: python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage frames --quality "${{ fromJSON(needs.route.outputs.cfg).quality }}" --chunk "${{ matrix.chunk }}" --frames_dir /tmp/frames
+    - uses: actions/upload-artifact@v4
+      with:
+        name: human-spec-frames-${{ github.run_id }}-${{ strategy.job-index }}
+        path: /tmp/frames/
+        retention-days: 2
+    if: ${{ !cancelled() && !failure() && needs.route.result == 'success' && needs.hspec-plan.result == 'success' }}
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human-spec · render
+  hspec-encode:
+    needs:
+    - route
+    - hspec-plan
+    - hspec-render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: human-spec-in-${{ github.run_id }}
+        path: /tmp/in
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: human-spec-frames-${{ github.run_id }}-*
+        path: /tmp/frames
+        merge-multiple: true
+    - name: Encode shots + narration (edge-tts, espeak-ng fallback) + credits
+      run: |
+        sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+        python3 -m pip install -q pillow edge-tts
+        python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage encode --quality "${{ fromJSON(needs.route.outputs.cfg).quality }}" --frames_dir /tmp/frames
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: motion-human-spec-${{ github.run_id }}
+        path: motionstudio/out/spec/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool human-spec --dir motionstudio/out/spec
+    if: ${{ !cancelled() && !failure() && needs.route.result == 'success' && needs.hspec-plan.result == 'success' && needs.hspec-render.result == 'success' }}
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human-spec · encode
+  hinsp-inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+    - uses: actions/checkout@v4
+    - name: Blender 4.3.2 + deps
+      run: bash motionstudio/blender/install_blender.sh
+    - name: Inspect
+      env:
+        IN_BRIEF: ${{ fromJSON(needs.route.outputs.cfg).brief }}
+        IN_JOBS: ${{ fromJSON(needs.route.outputs.cfg).jobs }}
+      run: python3 motionstudio/human_inspect.py --brief "$IN_BRIEF" --jobs "$IN_JOBS"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: human-inspect-${{ github.run_id }}
+        path: motionstudio/out/inspect/
+        if-no-files-found: warn
+        retention-days: 14
+    - name: Send to Telegram
+      if: always()
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        JOB_STATUS: ${{ job.status }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        MS_TITLE: ${{ fromJSON(needs.route.outputs.cfg).title }}
+      run: python3 motionstudio/studios/send_telegram.py --tool human-inspect --dir motionstudio/out/inspect
+    if: ${{ !cancelled() && !failure() && fromJSON(needs.route.outputs.cfg).tool == 'human-inspect' }}
+    needs:
+    - route
+    env:
+      MS_WORK: /tmp/motionstudio
+      MS_CACHE: /tmp/mscache
+      PYTHONUNBUFFERED: '1'
+    name: human-inspect · inspect

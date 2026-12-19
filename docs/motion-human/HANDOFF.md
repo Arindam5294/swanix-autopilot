@@ -12,11 +12,11 @@ cinema, shatter, Motion Studio/Cinema/FX workflows) are untouched.
 ## File map
 - `motionstudio/blender/human.py` — MakeHuman CC0 body/proxies/rig builder, CMU BVH retarget, foot lock.
 - `motionstudio/blender/human_shot.py` — one shot: build, retarget, ground, foot lock, set, lights, camera, render. `--measure 1` = QA only (foot slide, framing, camera safety) and exit; `--every N` for quick contact sheets.
-- `motionstudio/human_run.py`, `.github/workflows/motion-human.yml` — CI stages (prep/stills/render chunks/encode).
+- `motionstudio/human_run.py`, `.github/workflows/swanix-motion-studios.yml (tool=human)` — CI stages (prep/stills/render chunks/encode).
 - `motionstudio/examples/human_walk.json` — Stage A brief (CMU 07_06). `human_test.json` — old brief (39_11), kept.
 - `motionstudio/human/actions.json` — action -> CMU takes (`vetted` flag + `fallback`).
 - `motionstudio/human/spec.py` — Stage B schema (docstring), `validate()`, `to_markdown()`; allowed outfits/hair/skins/sets.
-- `motionstudio/human/director.py` — Stage C director; `.github/workflows/motion-human-director.yml` — prompt -> artifact.
+- `motionstudio/human/director.py` — Stage C director; `.github/workflows/swanix-motion-studios.yml (tool=human-director)` — prompt -> artifact.
 
 ## Stage A — what changed (and why the old walk looked "crippled")
 1. Clip: 39_11 ("walk, turn around, walk back": hand on belly, head down) -> **07_06** "walk" (upright, 1.24 m/s, symmetric arm swing). Screened 30 CMU walk takes by joint metrics, rendered sheets for 07_01/07_06/08_02/35_02.
@@ -42,7 +42,7 @@ locomotion; per-size minimum camera distance (`min_cam_m`, never < 0.35 m); unve
 ## Continuation plan (in order)
 1. **Vet actions**: for each action in `actions.json`, render a 10-frame low-sample sheet + `--measure` (head level, trunk upright, stance, no odd holds); pick frame ranges (`start`/`end`); set `vetted: true`. Reject takes that fail. Add `cycle` for locomotion, hold/loop for idle.
 2. **Outfit colour override**: in `human.build`, when a character has `colour_hex`, multiply/replace the cloth base colour (keep AO/normal maps). Confirm each outfit label (jacket/hoodie) with a still.
-3. **Multi-character + multi-shot renderer** `motionstudio/human/render_spec.py`: per shot build each character (`human.build` with name prefix), retarget its action (blend 0.3 s between consecutive actions of the same character), place by `mark`/`direction`, camera from size/lens/move aimed at `subject`, then run `camera_safety()` and auto-push the camera back until OK; render chunks like `motion-human.yml`; concatenate shots; lay narration (existing free TTS) over the action.
+3. **Multi-character + multi-shot renderer** `motionstudio/human/render_spec.py`: per shot build each character (`human.build` with name prefix), retarget its action (blend 0.3 s between consecutive actions of the same character), place by `mark`/`direction`, camera from size/lens/move aimed at `subject`, then run `camera_safety()` and auto-push the camera back until OK; render chunks like the human jobs in `swanix-motion-studios.yml`; concatenate shots; lay narration (existing free TTS) over the action.
 4. **Set builder**: per `set` load its Poly Haven HDRI + a matching CC0 floor texture; mood -> key/fill colour & strength. Props only if CC0 verified (Kenney/Quaternius licence file checked at download).
 5. Wire `review_only=false` in the director workflow to call the spec renderer.
 6. Demo: 2 scenes, 2 sets, 2 characters (A red jacket walks in + waves; B female blue dress idle -> talks), narration over action, camera-safety `ok`.
