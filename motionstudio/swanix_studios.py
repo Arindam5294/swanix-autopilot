@@ -17,7 +17,7 @@ MS = pathlib.Path(__file__).resolve().parent
 ROOT = MS.parent
 REG = json.loads((MS / "studios" / "tools.json").read_text())
 TOOLS = list(REG["tools"])
-STUDIO_ENGINES = ["auto", "remotion", "manim", "motion-canvas", "threejs", "hyperframes", "montage", "veo"]
+STUDIO_ENGINES = ["auto", "mix", "remotion", "manim", "motion-canvas", "threejs", "hyperframes", "montage", "veo"]
 
 
 def is_url(s):
