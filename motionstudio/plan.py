@@ -17,7 +17,7 @@ except Exception:                               # running outside the repo
 
 TYPES = ("title", "bullets", "stat", "chart", "diagram", "three", "quote", "cta")
 THEMES = ("violet", "ocean", "ember", "forest", "rose")
-ENGINES = ("remotion", "manim", "motion-canvas", "threejs", "hyperframes", "montage", "veo")
+ENGINES = ("mix", "remotion", "manim", "motion-canvas", "threejs", "hyperframes", "montage", "veo")
 
 
 def director_notes():
@@ -202,5 +202,5 @@ def write(user_prompt, aspect="9:16", seconds=30, engine="auto"):
         plan = demo_plan(user_prompt)
         plan["planned_by"] = "demo"
     if engine == "auto":
-        engine = auto_engine(user_prompt) or plan.get("engine") or "remotion"
+        engine = "mix"          # auto = every engine together, each scene on the one that suits it
     return normalize(plan, aspect, seconds, engine)
