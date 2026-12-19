@@ -55,7 +55,9 @@ def pick_tool(prompt):
     for t, d in REG["tools"].items():
         score[t] = sum(2 if " " in k else 1 for k in d.get("keywords", []) if re.search(r"\b" + re.escape(k) + r"\b", low))
     best = max(("fx", "human-director", "cinema", "studio"), key=lambda t: score.get(t, 0))
-    return best if score.get(best, 0) > 0 else "studio"
+    if score.get(best, 0) <= 0:
+        return "studio"
+    return "director" if best == "cinema" else best      # a story always gets a director-written script first
 
 
 def fx_brief_from_text(prompt, aspect, duration):
@@ -135,6 +137,17 @@ def script_md(b):
     return "\n".join(rows)
 
 
+PRESETS = {  # tool input -> (real tool, character style, prompt lead)
+    "movie-human": ("director", "human", ""),
+    "movie-blocky": ("director", "blocky", ""),
+    "movie-cartoon": ("director", "cartoon", ""),
+    "movie-papercraft": ("director", "papercraft", ""),
+    "explainer": ("studio", None, ""),
+    "brand-explainer": ("studio", None, "Brand explainer video. Hook, the problem, how the brand solves it, 3 key benefits, "
+                        "a clear call to action at the end; confident, clean, premium tone. Brand and brief: "),
+}
+
+
 def build_cfg(i):
     """Unified inputs (dict) -> {tool, title, ...that tool's own workflow inputs}."""
     prompt = (i.get("prompt") or "").strip()
@@ -149,6 +162,12 @@ def build_cfg(i):
         tool = pick_tool(prompt)
     style = i.get("style") or "blocky"
     director_script = None
+    # one-word presets for anyone: pick the kind of video, type the idea, done
+    if tool in PRESETS:
+        tool, preset_style, lead = PRESETS[tool]
+        style = preset_style or style
+        if lead and as_json(prompt) is None:
+            prompt = lead + prompt
     if tool == "director":
         # one simple prompt -> director script -> video: human style goes to the human director + renderer,
         # every other style gets a director-written script and renders in Cinema
