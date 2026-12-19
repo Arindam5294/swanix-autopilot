@@ -263,6 +263,19 @@
         ]
       },
       "keywords": []
+    },
+    "ai-film": {
+      "title": "AI Film: story -> realistic AI-generated film",
+      "makes": "video",
+      "workflow": "swanix-motion-studios.yml",
+      "best_for": "realistic, cinematic story films (Gemini video model, needs a paid GEMINI_API_KEY tier)",
+      "options": {
+        "aspect": [
+          "9:16",
+          "16:9"
+        ]
+      },
+      "keywords": []
     }
   },
   "presets": {
@@ -271,6 +284,7 @@
     "movie-cartoon": "story -> director script -> cartoon film",
     "movie-papercraft": "story -> director script -> papercraft film",
     "explainer": "topic -> motion-graphics explainer",
-    "brand-explainer": "brand + what it does -> brand explainer with a call to action"
+    "brand-explainer": "brand + what it does -> brand explainer with a call to action",
+    "movie-ai": "story -> director shot list -> AI video shots -> voice + music + polish (best quality)"
   }
 }
