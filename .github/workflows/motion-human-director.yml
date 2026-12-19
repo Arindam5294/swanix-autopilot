@@ -1,0 +1,51 @@
+name: Motion Human Director (opt-in prompt -> script + spec for review)
+# Stage C, step 1 of the script-driven human pipeline. Separate opt-in button; nothing else uses it.
+# prompt (Hindi/Hinglish/English) -> free LLM chain (studio/llm.py: Gemini -> Groq -> OpenRouter free; zero spend)
+# or the deterministic rule-based director -> validated Stage B spec.json + readable script.md artifact.
+# review_only=true (default) stops here so the script can be reviewed/edited. The multi-shot renderer for the
+# spec is Stage B work and NOT built yet (see docs/motion-human/HANDOFF.md); review_only=false currently also stops.
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "1-2 line story prompt (treated as data)"
+        required: true
+      review_only:
+        description: "Stop after the script for review"
+        type: boolean
+        default: true
+      use_llm:
+        description: "Use the free LLM chain (false = rule-based director only)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  director:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Director -> spec.json + script.md
+        env:
+          IN_PROMPT: ${{ inputs.prompt }}
+          IN_LLM: ${{ inputs.use_llm }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          ARGS=""; [ "$IN_LLM" = "true" ] || ARGS="--no-llm"
+          python3 motionstudio/human/director.py --prompt "$IN_PROMPT" --out motionstudio/out/human_director $ARGS
+          cat motionstudio/out/human_director/script.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: human-director-${{ github.run_id }}
+          path: motionstudio/out/human_director/
+          retention-days: 14
+      - name: Render (Stage B multi-shot renderer not built yet)
+        if: ${{ !inputs.review_only }}
+        run: echo "::warning::Stage B spec renderer is not implemented yet; only the script/spec were produced. See docs/motion-human/HANDOFF.md."

@@ -1,0 +1,19 @@
+{
+ "_about": "Stage B action library: action -> CMU mocap takes (BVH conversion by B. Hahne, frame 0 = T-pose). Downloaded at run time by human_setup.py, never committed. 'vetted': true only after the take passed the Stage A screen (contact sheet + tools QA: upright trunk, head level, normal stance width, no odd arm holds). Unvetted entries are candidates from the CMU index and MUST be screened before use; the validator maps an unvetted action to its 'fallback'.",
+ "credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne (cgspeed).",
+ "actions": {
+  "walk":        {"takes": [{"clip": "07_06", "start": 0.3, "cycle": true, "arms_out": 5}], "vetted": true, "locomotion": true},
+  "idle":        {"takes": [{"clip": "40_10"}, {"clip": "82_08", "end": 2.0}], "vetted": false, "fallback": "walk"},
+  "run":         {"takes": [{"clip": "09_01", "cycle": true}, {"clip": "02_03", "cycle": true}], "vetted": false, "locomotion": true, "fallback": "walk"},
+  "talk":        {"takes": [{"clip": "18_08"}, {"clip": "19_08"}], "vetted": false, "fallback": "idle"},
+  "argue":       {"takes": [{"clip": "18_10"}, {"clip": "18_11"}], "vetted": false, "fallback": "talk"},
+  "wave":        {"takes": [{"clip": "13_26"}], "vetted": false, "fallback": "idle"},
+  "point":       {"takes": [{"clip": "13_27"}, {"clip": "14_24"}], "vetted": false, "fallback": "idle"},
+  "sit":         {"takes": [{"clip": "13_01", "end": 3.0}], "vetted": false, "fallback": "idle"},
+  "stand_up":    {"takes": [{"clip": "13_01"}, {"clip": "13_02"}], "vetted": false, "fallback": "idle"},
+  "look_around": {"takes": [{"clip": "77_05"}], "vetted": false, "fallback": "idle"},
+  "punch":       {"takes": [{"clip": "02_05"}], "vetted": false, "fallback": "idle"},
+  "fall":        {"takes": [{"clip": "90_16"}], "vetted": false, "fallback": "idle"},
+  "celebrate":   {"takes": [{"clip": "13_30"}], "vetted": false, "fallback": "idle"}
+ }
+}

@@ -216,6 +216,7 @@ def measure():
                 c = world_to_camera_view(sc, cam, mw @ vs[vi].co)
                 q["frame_min_y"] = min(q["frame_min_y"], c.y); q["frame_max_y"] = max(q["frame_max_y"], c.y)
                 q["frame_min_x"] = min(q["frame_min_x"], c.x); q["frame_max_x"] = max(q["frame_max_x"], c.x)
+    q["camera_safety"] = camera_safety()
     for sg, k in ((1, "L"), (-1, "R")):
         v = sorted(sl[sg])
         q["foot_slide_cm"][k] = {"planted_frames": len(v), "median": round(100 * v[len(v) // 2], 2) if v else None,
@@ -223,6 +224,30 @@ def measure():
     for k in ("frame_min_y", "frame_max_y", "frame_min_x", "frame_max_x"):
         q[k] = round(q[k], 3)
     return q
+
+
+def camera_safety(min_head=0.35):
+    """Per frame: camera distance to the head bone and an inside-mesh test (ray parity on every character mesh).
+    Flags frames where the camera is closer than min_head to a head, or inside a body/cloth mesh."""
+    flags, dmin = [], 9e9
+    for f in range(1, NF + 1):
+        sc.frame_set(f); dg = bpy.context.evaluated_depsgraph_get()
+        cpos = cam.matrix_world.translation
+        hd = (rig.matrix_world @ rig.pose.bones["head"].head - cpos).length
+        dmin = min(dmin, hd)
+        inside = []
+        for m in meshes:
+            e = m.evaluated_get(dg); inv = e.matrix_world.inverted(); o = inv @ cpos; hits, start = 0, o.copy()
+            for _ in range(64):
+                ok, loc, nrm, idx = e.ray_cast(start, Vector((0, 0, 1)))
+                if not ok:
+                    break
+                hits += 1; start = loc + Vector((0, 0, 1e-4))
+            if hits % 2 == 1:
+                inside.append(m.name)
+        if hd < min_head or inside:
+            flags.append({"frame": f, "head_m": round(hd, 3), "inside": inside})
+    return {"min_head_m": round(dmin, 3), "flagged": flags[:20], "ok": not flags}
 
 
 if opt["--measure"]:
