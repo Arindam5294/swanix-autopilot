@@ -654,8 +654,19 @@ def hand_curl(bones, Rrest, hand_pose="none", finger_curl=18.0, seed=0, finger_c
     return curl
 
 
+def clip_facing(bvh_path, t_s):
+    """Yaw (deg, Blender world, 0 = +X) the actor faces at t_s seconds into a BVH: perpendicular to the hip line."""
+    J, ft, rows = parse_bvh(bvh_path)
+    idx = {j["name"]: i for i, j in enumerate(J)}
+    f = max(1, min(len(rows) - 1, int(round(t_s / ft))))
+    _, Ps = bvh_fk(J, rows[f])
+    lat = Ps[idx["LeftUpLeg"]] - Ps[idx["RightUpLeg"]]
+    fwd = Vector((lat.x, lat.y, 0)).cross(Vector((0, 0, 1)))
+    return math.degrees(math.atan2(fwd.y, fwd.x))
+
+
 def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0, tpose_ref=True, cycle=None, arms_out=0.0,
-             hand_pose="none", hand_seed=0, finger_close=None):
+             hand_pose="none", hand_seed=0, finger_close=None, yaw_deg=0.0):
     J, ft, rows = parse_bvh(bvh_path)
     idx = {j["name"]: i for i, j in enumerate(J)}
     R0, P0 = bvh_fk(J, None)
@@ -749,6 +760,9 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
         x = st * src_fps
         row = sample(x)
         Rs, Ps = bvh_fk(J, row)
+        if yaw_deg:  # turn the whole take about the vertical (used to keep facing continuous across blended segments)
+            Ry = Matrix.Rotation(math.radians(yaw_deg), 3, "Z")
+            Rs = [Ry @ r for r in Rs]; Ps = [Ry @ q for q in Ps]
         W = {}
         for tb in order:
             pb = bones[tb]
@@ -849,12 +863,22 @@ def retarget_sequence(rig, segs, bvh_paths, fps, blend_s=0.3, **kw):
     final = {}  # (data_path, index) -> list of values per frame
     path = []
     t0 = 0
+    yaw_prev = None  # facing (deg) the previous segment ends on, in the rig's frame
     for k, sg in enumerate(segs):
         n_k = int(round(float(sg["seconds"]) * fps))
         lead = B if k else 0
+        st = float(sg.get("start", 0.5))
+        yaw = 0.0
+        if k and not sg.get("cycle"):
+            # turn this take so the actor starts facing where the previous one was facing (no spin during the blend)
+            yaw = yaw_prev - clip_facing(bvh_paths[sg["clip"]], st)
+            yaw = (yaw + 180) % 360 - 180
+        prev_seg = segs[k - 1] if k else None
         act = bpy.data.actions.new(f"{rig.name}_seg{k}"); rig.animation_data.action = act
-        p = retarget(rig, bvh_paths[sg["clip"]], float(sg.get("start", 0.5)), (n_k + lead) / fps, fps,
-                     cycle=sg.get("cycle"), arms_out=float(sg.get("arms_out", 0)), finger_curl=float(sg.get("finger_curl", 18)), **kw)
+        p = retarget(rig, bvh_paths[sg["clip"]], st, (n_k + lead) / fps, fps,
+                     cycle=sg.get("cycle"), arms_out=float(sg.get("arms_out", 0)), finger_curl=float(sg.get("finger_curl", 18)),
+                     yaw_deg=yaw, **kw)
+        yaw_prev = clip_facing(bvh_paths[sg["clip"]], st + (n_k + lead - (B if k + 1 < len(segs) else 0)) / fps) + yaw
         off_frame = t0 - lead  # global frame of this segment's local frame 0
         # XY continuity: shift the segment so its first root position sits on the running path
         shift = Vector((0, 0, 0))

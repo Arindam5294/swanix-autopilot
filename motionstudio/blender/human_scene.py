@@ -50,7 +50,7 @@ def facing(rig, f=1):
     pb = rig.pose.bones
     l = rig.matrix_world @ pb["upperleg01.L"].head; r = rig.matrix_world @ pb["upperleg01.R"].head
     lat = Vector((l.x - r.x, l.y - r.y, 0)).normalized()
-    fwd = Vector((0, 0, 1)).cross(lat)  # character's left x up -> forward
+    fwd = lat.cross(Vector((0, 0, 1)))  # (character's left) x up = forward
     return Vector((fwd.x, fwd.y, 0)).normalized()
 
 
