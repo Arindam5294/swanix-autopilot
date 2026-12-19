@@ -453,7 +453,65 @@ def _swing(a, b):
     return a.normalized().rotation_difference(b.normalized()).to_matrix()
 
 
-def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0, tpose_ref=True, cycle=None, arms_out=0.0):
+# CMU mocap has no finger channels, so MakeHuman's fingers/thumb would sit in their flat rest pose (open hand, thumb
+# splayed). hand_pose="relaxed" gives every frame a natural resting hand: fingers curl progressively (proximal ~20,
+# middle ~30, distal ~20 deg; pinky curls a little more than index), the thumb swings in toward the index finger and
+# flexes slightly; small deterministic per-character/per-side variation. hand_pose="none" keeps the legacy uniform
+# finger_curl (thumb untouched).
+RELAXED = {1: 20.0, 2: 30.0, 3: 20.0}
+FINGER_GAIN = {2: 0.92, 3: 1.0, 4: 1.08, 5: 1.18}
+
+
+def hand_curl(bones, Rrest, hand_pose="none", finger_curl=18.0, seed=0):
+    import random
+    curl = {}
+    for s in "LR":
+        if not (f"finger2-1.{s}" in bones and f"finger5-1.{s}" in bones):
+            continue
+        lat = bones[f"finger2-1.{s}"].head_local - bones[f"finger5-1.{s}"].head_local
+        fwd = bones[f"finger3-1.{s}"].tail_local - bones[f"finger3-1.{s}"].head_local
+        pn = fwd.cross(lat).normalized()
+        if hand_pose != "relaxed":
+            if pn.z > 0:
+                pn = -pn  # palms face down/in in MakeHuman's rest pose
+            for b in bones:
+                if b.name.startswith("finger") and b.name.endswith("." + s) and not b.name.startswith("finger1"):
+                    d = (b.tail_local - b.head_local).normalized()
+                    ax_world = d.cross(pn).normalized()
+                    j = int(b.name.split("-")[1][0])
+                    curl[b.name] = (Rrest[b.name].inverted() @ ax_world, -math.radians(finger_curl * (0.8 + 0.35 * (j - 1))))
+            continue
+        # palm side = the side facing the body's midline in the rest pose (hands hang beside the thighs)
+        wr = bones[f"wrist.{s}"].head_local
+        if pn.dot(Vector((-wr.x, 0.0, 0.0))) < 0:
+            pn = -pn
+        rnd = random.Random(f"{seed}:{s}")
+        g_all = rnd.uniform(0.9, 1.1)
+
+        def bend(name, target, deg):
+            b = bones[name]
+            d = (b.tail_local - b.head_local).normalized()
+            ax = d.cross(target.normalized())
+            if ax.length < 1e-6:
+                return
+            curl[name] = (Rrest[name].inverted() @ ax.normalized(), math.radians(deg))
+        for f in (2, 3, 4, 5):
+            g = g_all * FINGER_GAIN[f] * rnd.uniform(0.93, 1.07)
+            for j in (1, 2, 3):
+                if f"finger{f}-{j}.{s}" in bones:
+                    bend(f"finger{f}-{j}.{s}", pn, RELAXED[j] * g)
+        if f"finger1-1.{s}" in bones:
+            t1 = bones[f"finger1-1.{s}"].head_local
+            to_index = bones[f"finger2-2.{s}"].head_local - t1
+            bend(f"finger1-1.{s}", to_index.normalized() + 0.35 * pn, 24.0 * rnd.uniform(0.85, 1.15))
+            for j, deg in ((2, 14.0), (3, 18.0)):
+                if f"finger1-{j}.{s}" in bones:
+                    bend(f"finger1-{j}.{s}", to_index.normalized() + pn, deg * rnd.uniform(0.85, 1.15))
+    return curl
+
+
+def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0, arms_in=0.0, tpose_ref=True, cycle=None, arms_out=0.0,
+             hand_pose="none", hand_seed=0):
     J, ft, rows = parse_bvh(bvh_path)
     idx = {j["name"]: i for i, j in enumerate(J)}
     R0, P0 = bvh_fk(J, None)
@@ -482,20 +540,7 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
         else:
             Rref[tb] = Rrest[tb]
     # finger relaxed curl axes (rest space): bend each finger toward its palm
-    curl = {}
-    for s in "LR":
-        if f"finger2-1.{s}" in bones and f"finger5-1.{s}" in bones:
-            lat = bones[f"finger2-1.{s}"].head_local - bones[f"finger5-1.{s}"].head_local
-            fwd = bones[f"finger3-1.{s}"].tail_local - bones[f"finger3-1.{s}"].head_local
-            pn = fwd.cross(lat).normalized()
-            if pn.z > 0:
-                pn = -pn  # palms face down/in in MakeHuman's rest pose
-            for b in bones:
-                if b.name.startswith("finger") and b.name.endswith("." + s) and not b.name.startswith("finger1"):
-                    d = (b.tail_local - b.head_local).normalized()
-                    ax_world = d.cross(pn).normalized()
-                    j = int(b.name.split("-")[1][0])
-                    curl[b.name] = (Rrest[b.name].inverted() @ ax_world, -math.radians(finger_curl * (0.8 + 0.35 * (j - 1))))
+    curl = hand_curl(bones, Rrest, hand_pose, finger_curl, hand_seed)
     hip = idx["Hips"]
     k_scale = (bones["root"].head_local.z) / (P0[hip].z - min(p.z for p in P0))
     src_fps = 1.0 / ft

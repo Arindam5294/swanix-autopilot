@@ -50,3 +50,4 @@ locomotion; per-size minimum camera distance (`min_cam_m`, never < 0.35 m); unve
 ## Licences / credits
 MakeHuman base mesh, skeleton, weights and system assets: CC0 1.0 (header checked at run time). No MakeHuman/MPFB (AGPL) code.
 CMU mocap: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." BVH conversion by B. Hahne (cgspeed). Poly Haven HDRIs/textures: CC0. No AI-generated imagery. Zero paid APIs.
+- 2026-12-19: Hand pose done — `mocap.hand_pose` ("relaxed" default in the human pipeline | "none" = legacy finger_curl): fingers curled progressively (≈20/30/20°, pinky > index), thumb tucked toward index + slight flex, small per-character/side variation (human.hand_curl).

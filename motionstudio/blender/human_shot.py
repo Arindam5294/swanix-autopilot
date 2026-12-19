@@ -37,7 +37,8 @@ sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = NF
 # ---------------------------------------------------------------- human + mocap
 rig, meshes, REP = human.build(H, A)
 path = human.retarget(rig, A["bvh"], float(MOC.get("start", 1.5)), SECS, FPS, finger_curl=float(MOC.get("finger_curl", 18)), look_up=float(MOC.get("look_up", 0)), arms_in=float(MOC.get("arms_in", 0)),
-                      arms_out=float(MOC.get("arms_out", 0)), cycle=MOC.get("cycle"), tpose_ref=bool(MOC.get("tpose_ref", True)))
+                      arms_out=float(MOC.get("arms_out", 0)), cycle=MOC.get("cycle"), tpose_ref=bool(MOC.get("tpose_ref", True)),
+                      hand_pose=str(MOC.get("hand_pose", "relaxed")), hand_seed=json.dumps(H, sort_keys=True))
 rig.rotation_euler = (0, 0, math.radians(float(MOC.get("heading", 0))))
 rig.location = Vector(MOC.get("offset", [0, 0, 0]))
 
