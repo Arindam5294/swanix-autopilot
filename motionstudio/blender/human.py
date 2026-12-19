@@ -350,6 +350,10 @@ def _weights_groups(ob, vweights):
             groups[bn].add([vi], w, "REPLACE")
 
 
+# character variety (age / build / ethnicity / default skin): pure-Python helpers shared with human_setup.py
+from human_variety import AGES, BUILDS, ETHNIC, macro_targets, default_skin  # noqa: E402,F401
+
+
 def build(spec, A, name="human"):
     """spec: {"body": "male", "skin": "young_caucasian_male2", "tone": [r,g,b], "hair": "short02", "eyes": "brown",
               "clothes": ["male_casualsuit06", "shoes05"], "muscle": 0.3}
@@ -358,9 +362,10 @@ def build(spec, A, name="human"):
     REPORT = {"assets": []}
     V, F, FUV = read_obj(os.path.join(mh, "base.obj"), group="body")
     g = "female" if spec.get("body", "male") == "female" else "male"
-    add_target(V, os.path.join(mh, f"caucasian-{g}-young.target"), 1.0)
-    mus = float(spec.get("muscle", 0.3))
-    add_target(V, os.path.join(mh, f"universal-{g}-young-maxmuscle-minweight.target"), mus)
+    tw = macro_targets(spec)
+    for t, w in tw:
+        add_target(V, os.path.join(mh, t), w)
+    REPORT["macro"] = [[t, round(w, 3)] for t, w in tw]
     skel = json.load(open(os.path.join(mh, "default.mhskel")))
     mhw = json.load(open(os.path.join(mh, "default_weights.mhw")))["weights"]
     for p in ("default.mhskel", "default_weights.mhw", "base.obj"):
@@ -428,8 +433,9 @@ def build(spec, A, name="human"):
                     delete.add(i)
     if spec.get("hair"):
         hair_tone = spec.get("hair_tone", 0.55)
+        hb = _lin(spec["hair_hex"]) if spec.get("hair_hex") else None
         fit("hair", spec["hair"], lambda folder, mat: alpha_material("hair", os.path.join(folder, os.path.basename(mat.get("diffuseTexture", spec["hair"] + "_diffuse.png"))),
-                                                                       rough=0.6, aniso=0.3, darken=hair_tone))
+                                                                       base=hb, rough=0.6, aniso=0.3, darken=hair_tone))
     for kind, item in (("eyebrows", spec.get("eyebrows", "eyebrow001")), ("eyelashes", spec.get("eyelashes", "eyelashes01"))):
         if item:
             fit(kind, item, lambda folder, mat: alpha_material(kind, os.path.join(folder, os.path.basename(mat.get("diffuseTexture", item + ".png"))),
@@ -442,10 +448,11 @@ def build(spec, A, name="human"):
     for f, uv in zip(F, FUV):
         if not any(i in delete for i in f):
             keepF.append(f); keepUV.append(uv)
-    skin_dir = os.path.join(sysd, "skins", spec.get("skin", "young_caucasian_male2"))
+    skin_name = spec.get("skin") or default_skin(spec)
+    skin_dir = os.path.join(sysd, "skins", skin_name)
     skin_mat = read_mhmat([os.path.join(skin_dir, f) for f in os.listdir(skin_dir) if f.endswith(".mhmat")][0])
     assert licence_ok([os.path.join(skin_dir, f) for f in os.listdir(skin_dir) if f.endswith(".mhmat")][0])
-    REPORT["assets"].append(f"skins/{spec.get('skin', 'young_caucasian_male2')} (MakeHuman system assets, CC0 1.0)")
+    REPORT["assets"].append(f"skins/{skin_name} (MakeHuman system assets, CC0 1.0)")
     body = _mesh(name, VB, keepF, keepUV, skin_material(os.path.join(skin_dir, os.path.basename(skin_mat["diffuseTexture"])),
                                                           tuple(spec.get("tone", (1.0, 1.0, 1.0)))))
     _weights_groups(body, vw)
@@ -824,6 +831,105 @@ def retarget(rig, bvh_path, start_s, seconds, fps, finger_curl=18.0, look_up=0.0
         root_path.append(pos.copy())
     bpy.ops.object.mode_set(mode="OBJECT")
     return root_path
+
+
+# ---------------------------------------------------------------- several actions in one shot (0.3 s blends)
+def retarget_sequence(rig, segs, bvh_paths, fps, blend_s=0.3, **kw):
+    """segs: [{"clip", "start", "seconds", "cycle", "arms_out", "finger_curl", ...}] played back to back on one rig.
+    Each segment after the first starts blend_s early and cross-fades in (smoothstep, quaternion nlerp); its root path
+    continues from where the previous one was at that frame (XY), so the character never jumps. Returns the root path
+    (one Vector per frame 0..N+1) like retarget()."""
+    if len(segs) == 1:
+        sg = segs[0]
+        return retarget(rig, bvh_paths[sg["clip"]], float(sg.get("start", 0.5)), float(sg["seconds"]), fps,
+                        cycle=sg.get("cycle"), arms_out=float(sg.get("arms_out", 0)), finger_curl=float(sg.get("finger_curl", 18)), **kw)
+    B = max(1, int(round(blend_s * fps)))
+    rig.animation_data_create()
+    Rroot = rig.data.bones["root"].matrix_local.to_3x3()
+    final = {}  # (data_path, index) -> list of values per frame
+    path = []
+    t0 = 0
+    for k, sg in enumerate(segs):
+        n_k = int(round(float(sg["seconds"]) * fps))
+        lead = B if k else 0
+        act = bpy.data.actions.new(f"{rig.name}_seg{k}"); rig.animation_data.action = act
+        p = retarget(rig, bvh_paths[sg["clip"]], float(sg.get("start", 0.5)), (n_k + lead) / fps, fps,
+                     cycle=sg.get("cycle"), arms_out=float(sg.get("arms_out", 0)), finger_curl=float(sg.get("finger_curl", 18)), **kw)
+        off_frame = t0 - lead  # global frame of this segment's local frame 0
+        # XY continuity: shift the segment so its first root position sits on the running path
+        shift = Vector((0, 0, 0))
+        if path:
+            g = max(0, min(len(path) - 1, off_frame))
+            shift = Vector((path[g].x - p[0].x, path[g].y - p[0].y, 0))
+        dloc = Rroot.inverted() @ shift
+        seg = {}
+        for fc in act.fcurves:
+            vals = [fc.evaluate(f) for f in range(len(p))]
+            if fc.data_path.endswith('"root"].location'):
+                vals = [v + dloc[fc.array_index] for v in vals]
+            seg[(fc.data_path, fc.array_index)] = vals
+        # keep quaternion hemispheres consistent with what is already written (no flip through zero in the blend)
+        for (dp, ix) in list(seg):
+            if dp.endswith("rotation_quaternion") and ix == 0 and k and off_frame >= 0:
+                keys = [(dp, i) for i in range(4)]
+                if all(kk in final and kk in seg and off_frame < len(final[kk]) for kk in keys):
+                    dot = sum(final[kk][off_frame] * seg[kk][0] for kk in keys)
+                    if dot < 0:
+                        for kk in keys:
+                            seg[kk] = [-v for v in seg[kk]]
+        for key, vals in seg.items():
+            arr = final.setdefault(key, [])
+            for lf, v in enumerate(vals):
+                gf = off_frame + lf
+                if gf < 0:
+                    continue
+                if gf < len(arr) and k and lf < lead + 1:
+                    w = lf / float(lead); w = w * w * (3 - 2 * w)
+                    arr[gf] = (1 - w) * arr[gf] + w * v
+                elif gf < len(arr):
+                    arr[gf] = v
+                else:
+                    arr.extend([arr[-1] if arr else v] * (gf - len(arr))); arr.append(v)
+        for lf, q in enumerate(p):
+            gf = off_frame + lf
+            if gf < 0:
+                continue
+            v = q + shift
+            if gf < len(path):
+                if k and lf < lead + 1:
+                    w = lf / float(lead); w = w * w * (3 - 2 * w); path[gf] = path[gf].lerp(v, w)
+                else:
+                    path[gf] = v
+            else:
+                path.append(v)
+        t0 += n_k
+    # write the composite into one action (quaternions re-normalised after the blend)
+    out = bpy.data.actions.new(f"{rig.name}_shot"); rig.animation_data.action = out
+    groups = {}
+    for (dp, ix), vals in final.items():
+        groups.setdefault(dp, {})[ix] = vals
+    for dp, comps in groups.items():
+        if dp.endswith("rotation_quaternion") and len(comps) == 4:
+            n = min(len(v) for v in comps.values())
+            for f in range(n):
+                q = Quaternion([comps[i][f] for i in range(4)]).normalized()
+                for i in range(4):
+                    comps[i][f] = q[i]
+        for ix, vals in comps.items():
+            fc = out.fcurves.new(dp, index=ix)
+            fc.keyframe_points.add(len(vals))
+            co = []
+            for f, v in enumerate(vals):
+                co += [f, v]
+            fc.keyframe_points.foreach_set("co", co)
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+            fc.update()
+    for k in range(len(segs)):
+        a = bpy.data.actions.get(f"{rig.name}_seg{k}")
+        if a:
+            bpy.data.actions.remove(a)
+    return path
 
 
 # ---------------------------------------------------------------- foot locking (planted feet don't slide)

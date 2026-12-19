@@ -44,10 +44,18 @@ def main(brief_path):
     out = {"licences": {}}
     mh = json.loads(json.dumps(setup_tools.main(["--character"])))  # prints its own JSON line too
     out["makehuman"] = mh["makehuman"]
+    # extra CC0 macro targets for character variety (age / build / ethnicity), fetched only when the brief asks
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import human_variety
+    for t in human_variety.macro_targets(h):
+        p = os.path.join(mh["makehuman"], t[0])
+        if not os.path.exists(p):
+            setup_tools.get(setup_tools.MH + "targets/macrodetails/" + t[0], p)
+            setup_tools.check_cc0(p)
     out["licences"]["MakeHuman base mesh, targets, default skeleton + weights"] = "CC0 1.0"
 
     sysd = os.path.join(cache, "mh_system")
-    want = [f"skins/{h.get('skin', 'young_caucasian_male2')}/", f"hair/{h.get('hair', 'short02')}/",
+    want = [f"skins/{h.get('skin') or human_variety.default_skin(h)}/", f"hair/{h.get('hair', 'short02')}/",
             f"eyebrows/{h.get('eyebrows', 'eyebrow001')}/", f"eyelashes/{h.get('eyelashes', 'eyelashes01')}/",
             "eyes/high-poly/", "eyes/materials/"] + [f"clothes/{c if isinstance(c, str) else (c.get('item') or c.get('name'))}/" for c in h.get("clothes", ["male_casualsuit06", "shoes05"])]
     missing = [w for w in want if not os.path.isdir(os.path.join(sysd, w))]
@@ -75,9 +83,10 @@ def main(brief_path):
     out["bvh"] = _get(CMU + f"data/{subj}/{clip}.bvh", os.path.join(cache, "cmu", f"{clip}.bvh"))
     out["licences"][f"CMU mocap {clip}.bvh"] = "free for research and commercial use (mocap.cs.cmu.edu); " + CMU_CREDIT
 
-    st = b.get("set", {})
-    hdri = st.get("hdri", "studio_small_08")
-    out["hdri"] = _get(PH + f"HDRIs/hdr/1k/{hdri}_1k.hdr", os.path.join(cache, "polyhaven", f"{hdri}_1k.hdr"))
+    import human_sets
+    st = human_sets.resolve(b.get("set", {}))
+    hdri = st.get("hdri", "studio_small_08"); res = human_sets.hdri_res(st)
+    out["hdri"] = _get(PH + f"HDRIs/hdr/{res}/{hdri}_{res}.hdr", os.path.join(cache, "polyhaven", f"{hdri}_{res}.hdr"))
     out["licences"][f"Poly Haven HDRI {hdri}"] = "CC0 1.0"
     fl = st.get("floor", "concrete_floor_worn_001")
     out["floor"] = {}

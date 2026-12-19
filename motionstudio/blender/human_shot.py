@@ -18,6 +18,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import human  # noqa: E402
+import human_sets  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 BRIEF, ASSETS, OUT = argv[0], argv[1], argv[2]
@@ -26,7 +27,7 @@ i = 3
 while i < len(argv):
     opt[argv[i]] = argv[i + 1]; i += 2
 B = json.load(open(BRIEF)); A = json.load(open(ASSETS))
-H = B.get("human", {}); MOC = B.get("mocap", {}); SET = B.get("set", {}); CAM = B.get("camera", {}); R = B.get("render", {})
+H = B.get("human", {}); MOC = B.get("mocap", {}); SET = human_sets.resolve(B.get("set", {})); RIG = human_sets.rig(SET); CAM = B.get("camera", {}); R = B.get("render", {})
 FPS = int(B.get("fps", 24)); SECS = float(B.get("seconds", 5.0)); NF = int(round(SECS * FPS))
 W, Hh = B.get("size", [1920, 1080])
 t0 = time.time()
@@ -75,28 +76,44 @@ def hips(f):
 world = bpy.data.worlds.new("world"); sc.world = world; world.use_nodes = True
 wn = world.node_tree.nodes; wl = world.node_tree.links
 env = wn.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(A["hdri"])
-bg = wn["Background"]; bg.inputs["Strength"].default_value = float(SET.get("hdri_strength", 0.35))
+bg = wn["Background"]; bg.inputs["Strength"].default_value = float(SET.get("hdri_strength", 0.35)) * RIG["hdri"]
 wl.new(env.outputs["Color"], bg.inputs["Color"])
 mp = wn.new("ShaderNodeMapping"); tc = wn.new("ShaderNodeTexCoord"); wl.new(tc.outputs["Generated"], mp.inputs["Vector"]); wl.new(mp.outputs[0], env.inputs["Vector"])
 mp.inputs["Rotation"].default_value[2] = math.radians(float(SET.get("hdri_rotate", 40)))
 
-# cyclorama: floor that bends up into a back wall (one smooth surface, no horizon line)
+# set: "studio" = cyclorama (floor bends up into a back wall, no horizon line); "hdri" = the HDRI is the backdrop and a
+# textured ground disc fades out into it (radial alpha), so there is no visible floor edge
 import bmesh  # noqa: E402
-bm = bmesh.new()
-pts = [(-40.0, 0.0)] + [(16.0 + 3.0 * math.sin(math.radians(90 * k / 12)), 3.0 - 3.0 * math.cos(math.radians(90 * k / 12))) for k in range(13)] + [(19.0, 12.0)]
-rows = []
-for xs in (-30.0, 30.0):
-    rows.append([bm.verts.new((xs, y, z)) for y, z in pts])
-for j in range(len(pts) - 1):
-    bm.faces.new((rows[0][j], rows[1][j], rows[1][j + 1], rows[0][j + 1]))
-me = bpy.data.meshes.new("cyc"); bm.to_mesh(me); bm.free()
-for p in me.polygons:
-    p.use_smooth = True
-cyc = bpy.data.objects.new("cyc", me); sc.collection.objects.link(cyc)
-cyc.rotation_euler.z = math.radians(float(SET.get("cyc_rotate", 0)))
+HDRI_MODE = SET.get("mode") == "hdri"
+if not HDRI_MODE:
+    bm = bmesh.new()
+    pts = [(-40.0, 0.0)] + [(16.0 + 3.0 * math.sin(math.radians(90 * k / 12)), 3.0 - 3.0 * math.cos(math.radians(90 * k / 12))) for k in range(13)] + [(19.0, 12.0)]
+    rows = []
+    for xs in (-30.0, 30.0):
+        rows.append([bm.verts.new((xs, y, z)) for y, z in pts])
+    for j in range(len(pts) - 1):
+        bm.faces.new((rows[0][j], rows[1][j], rows[1][j + 1], rows[0][j + 1]))
+    me = bpy.data.meshes.new("cyc"); bm.to_mesh(me); bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    cyc = bpy.data.objects.new("cyc", me); sc.collection.objects.link(cyc)
+    cyc.rotation_euler.z = math.radians(float(SET.get("cyc_rotate", 0)))
+
+else:
+    bm = bmesh.new()
+    rad = float(SET.get("ground_radius", 9.0)) ; ring = [bm.verts.new((0, 0, 0))]
+    c0 = (P[0] + P[-1]) * 0.5 if P else Vector()
+    seg = 96
+    outer = [bm.verts.new((c0.x + rad * 2.2 * math.cos(2 * math.pi * k / seg), c0.y + rad * 2.2 * math.sin(2 * math.pi * k / seg), 0)) for k in range(seg)]
+    ring[0].co = (c0.x, c0.y, 0)
+    for k in range(seg):
+        bm.faces.new((ring[0], outer[k], outer[(k + 1) % seg]))
+    me = bpy.data.meshes.new("ground"); bm.to_mesh(me); bm.free()
+    cyc = bpy.data.objects.new("ground", me); sc.collection.objects.link(cyc)
+    GROUND_C, GROUND_R = c0, rad
 mat = bpy.data.materials.new("concrete"); mat.use_nodes = True
 N, L = mat.node_tree.nodes, mat.node_tree.links; bs = N["Principled BSDF"]
-tco = N.new("ShaderNodeTexCoord"); mpn = N.new("ShaderNodeMapping"); mpn.inputs["Scale"].default_value = (0.33, 0.33, 0.33)
+tco = N.new("ShaderNodeTexCoord"); mpn = N.new("ShaderNodeMapping"); fs = float(SET.get("floor_scale", 0.33)); mpn.inputs["Scale"].default_value = (fs, fs, fs)
 L.new(tco.outputs["Object"], mpn.inputs["Vector"])
 def ftex(key, nc=False):
     t = N.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(A["floor"][key])
@@ -111,6 +128,17 @@ L.new(tint.outputs[2], bs.inputs["Base Color"])
 rr = N.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.35; rr.inputs["To Max"].default_value = 0.85
 L.new(r.outputs["Color"], rr.inputs["Value"]); L.new(rr.outputs[0], bs.inputs["Roughness"])
 nm = N.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 0.6; L.new(n.outputs["Color"], nm.inputs["Color"]); L.new(nm.outputs[0], bs.inputs["Normal"])
+if HDRI_MODE:
+    # radial fade: opaque floor near the action, transparent (HDRI ground shows) beyond GROUND_R .. 2.2 x GROUND_R
+    tcw = N.new("ShaderNodeNewGeometry"); sub = N.new("ShaderNodeVectorMath"); sub.operation = "DISTANCE"
+    L.new(tcw.outputs["Position"], sub.inputs[0]); sub.inputs[1].default_value = (GROUND_C.x, GROUND_C.y, 0.0)
+    fade = N.new("ShaderNodeMapRange"); fade.inputs["From Min"].default_value = GROUND_R; fade.inputs["From Max"].default_value = GROUND_R * 2.0
+    fade.inputs["To Min"].default_value = 1.0; fade.inputs["To Max"].default_value = 0.0
+    L.new(sub.outputs["Value"], fade.inputs["Value"])
+    L.new(fade.outputs[0], bs.inputs["Alpha"])
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "HASHED"
+    tint.inputs[7].default_value = (*SET.get("floor_tint", [0.85, 0.85, 0.85]), 1)
 me.materials.append(mat)
 
 # ---------------------------------------------------------------- 3-point lighting following the subject (smoothed)
@@ -134,9 +162,9 @@ def area(name, loc, energy, size, color, target_z=1.2):
 
 
 LS = float(R.get("light_scale", 1.0))
-area("key", (-2.6, -2.8, 3.0), 900 * LS, 1.6, (1.0, 0.9, 0.8))
-area("fill", (3.2, -2.2, 1.8), 220 * LS, 3.0, (0.82, 0.9, 1.0))
-area("rim", (1.6, 3.2, 3.2), 1100 * LS, 1.0, (1.0, 0.95, 0.9), target_z=1.5)
+area("key", (-2.6, -2.8, 3.0), 900 * LS * RIG["key"][0], 1.6, RIG["key"][1])
+area("fill", (3.2, -2.2, 1.8), 220 * LS * RIG["fill"][0], 3.0, RIG["fill"][1])
+area("rim", (1.6, 3.2, 3.2), 1100 * LS * RIG["rim"][0], 1.0, RIG["rim"][1], target_z=1.5)
 
 # ---------------------------------------------------------------- camera: slow push + subtle handheld, DOF on the subject
 cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
@@ -282,7 +310,7 @@ try:
     sc.view_settings.look = R.get("look", "AgX - Medium High Contrast")
 except Exception:
     pass
-sc.view_settings.exposure = float(R.get("exposure", 0.0))
+sc.view_settings.exposure = float(R.get("exposure", 0.0)) + RIG.get("exposure", 0.0)
 stage = opt["--stage"]
 if stage == "workbench":
     sc.render.engine = "BLENDER_WORKBENCH"
