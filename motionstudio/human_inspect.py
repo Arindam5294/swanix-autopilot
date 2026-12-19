@@ -21,8 +21,11 @@ OUT = os.path.join(HERE, "out", "inspect")
 
 
 def merge(a, b):
+    """deep merge; a dict with "__replace__": true replaces instead of merging"""
     for k, v in b.items():
-        if isinstance(v, dict) and isinstance(a.get(k), dict):
+        if isinstance(v, dict) and v.get("__replace__"):
+            a[k] = {x: copy.deepcopy(y) for x, y in v.items() if x != "__replace__"}
+        elif isinstance(v, dict) and isinstance(a.get(k), dict):
             merge(a[k], v)
         else:
             a[k] = copy.deepcopy(v)
