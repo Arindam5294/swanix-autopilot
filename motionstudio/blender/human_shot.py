@@ -144,6 +144,50 @@ if HDRI_MODE:
     tint.inputs[7].default_value = (*SET.get("floor_tint", [0.85, 0.85, 0.85]), 1)
 me.materials.append(mat)
 
+# ---------------------------------------------------------------- water: simulated ocean (Ocean modifier), rising flood,
+# optional tsunami wave front rolling in toward the action. Set by human_sets "water" (beach, storm_coast, tsunami, flood_street)
+WATER = SET.get("water") or {}
+
+
+def _water():
+    c0 = P[0]
+    def ocean(name, size, wave, loc):
+        bpy.ops.mesh.primitive_plane_add(size=2, location=loc)
+        ob = bpy.context.active_object; ob.name = name
+        m = ob.modifiers.new("ocean", "OCEAN")
+        m.geometry_mode = "GENERATE"; m.size = size / 10.0; m.spatial_size = int(size); m.resolution = 12
+        m.wave_scale = float(wave); m.choppiness = 1.2; m.wind_velocity = 8 + 6 * float(wave)
+        m.use_foam = True; m.foam_layer_name = "foam"
+        m.time = 0.0; m.keyframe_insert("time", frame=1); m.time = NF / FPS; m.keyframe_insert("time", frame=NF)
+        return ob
+    wmat = bpy.data.materials.new("water"); wmat.use_nodes = True; wn2 = wmat.node_tree.nodes; wb = wn2["Principled BSDF"]
+    wb.inputs["Base Color"].default_value = (0.02, 0.07, 0.08, 1); wb.inputs["Roughness"].default_value = 0.04
+    for k in ("Transmission Weight", "Transmission"):
+        if k in wb.inputs:
+            wb.inputs[k].default_value = 0.6; break
+    wb.inputs["IOR"].default_value = 1.333
+    off = float(WATER.get("offset", 0.0))
+    sea = ocean("sea", 80, WATER.get("wave", 1.0), (c0.x, c0.y + off, float(WATER.get("level_from", -0.3))))
+    sea.data.materials.append(wmat)
+    sea.keyframe_insert("location", frame=1)
+    sea.location.z = float(WATER.get("level_to", WATER.get("level_from", -0.3))); sea.keyframe_insert("location", frame=NF)
+    if WATER.get("wall"):
+        # the wave front: a steep, high swell far behind the action that rolls in and rises over the shot
+        wall = ocean("wave_front", 60, max(6.0, float(WATER.get("wave", 4.0)) * 2), (c0.x, c0.y + float(WATER["wall"]), -2.0))
+        wall.scale = (1.0, 0.35, 1.0); wall.data.materials.append(wmat)
+        wall.keyframe_insert("location", frame=1)
+        wall.location = (c0.x, c0.y + float(WATER["wall"]) * 0.35, float(WATER.get("wall_height", 8.0)) * 0.6)
+        wall.keyframe_insert("location", frame=NF)
+    REP["water"] = {k: WATER[k] for k in WATER}
+
+
+if WATER:
+    try:
+        _water()
+    except Exception as e:  # water is a layer on top of the set; a failure never stops the shot
+        REP["water"] = f"failed: {str(e)[:200]}"
+        print("water layer failed:", e)
+
 # ---------------------------------------------------------------- 3-point lighting following the subject (smoothed)
 mid = sum((hips(f) for f in range(NF)), Vector()) / NF
 follow = bpy.data.objects.new("follow", None); sc.collection.objects.link(follow)
