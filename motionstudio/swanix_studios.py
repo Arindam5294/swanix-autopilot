@@ -195,7 +195,7 @@ def build_cfg(i):
     except ValueError:
         dur = 0.0
     E = lambda k, d: str(extra.get(k, d)).lower() if isinstance(extra.get(k, d), bool) else str(extra.get(k, d))
-    c = {"tool": tool, "title": extra.get("title") or (director_script or {}).get("title") or prompt[:90]}
+    c = {"tool": tool, "polish": E("polish", "true"), "title": extra.get("title") or (director_script or {}).get("title") or prompt[:90]}
     if director_script:
         c["script_md"] = script_md(director_script)
 
