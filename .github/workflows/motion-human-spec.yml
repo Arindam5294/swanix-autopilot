@@ -1,0 +1,119 @@
+name: Motion Human Spec Render (opt-in spec.json -> multi-shot human video)
+# Stage B renderer for the script-driven human pipeline. Separate opt-in button (and called by the Motion Human
+# Director when review_only=false). Nothing else uses it; existing workflows and defaults are unchanged.
+# MakeHuman CC0 characters + CMU mocap + Poly Haven CC0 sets in Blender 4.3 (Cycles CPU + OIDN), free edge-tts
+# narration over the action. Zero paid APIs, no AI imagery, no music unless the spec names a licensed file.
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: "spec.json (repo path or JSON text)"
+        required: true
+        default: "motionstudio/examples/human_demo_spec.json"
+      quality:
+        description: "draft (50% size, 24 spp) | standard (48 spp) | final (64 spp)"
+        type: choice
+        default: standard
+        options: [draft, standard, final]
+  workflow_call:
+    inputs:
+      spec: { type: string, required: true }
+      quality: { type: string, required: false, default: standard }
+
+permissions:
+  contents: read
+
+env:
+  MS_WORK: /tmp/motionstudio
+  MS_CACHE: /tmp/mscache
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan shots + chunks
+        id: p
+        env: { IN_SPEC: "${{ inputs.spec }}", IN_Q: "${{ inputs.quality }}" }
+        run: |
+          printf '%s' "$IN_SPEC" > /tmp/spec_in.txt
+          if [ -f "$IN_SPEC" ]; then cp "$IN_SPEC" spec.json; else cp /tmp/spec_in.txt spec.json; fi
+          C=$(python3 motionstudio/human/render_spec.py --spec spec.json --stage plan --quality "$IN_Q" | tail -1)
+          echo "chunks=$C" >> "$GITHUB_OUTPUT"; echo "$C"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: human-spec-in-${{ github.run_id }}
+          path: |
+            spec.json
+            motionstudio/out/spec/script.md
+          retention-days: 7
+
+  qa:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "human-spec-in-${{ github.run_id }}", path: /tmp/in }
+      - name: Blender 4.3.2 + deps
+        run: bash motionstudio/blender/install_blender.sh
+      - name: Camera safety + framing per shot (no render)
+        run: python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage measure --quality "${{ inputs.quality }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "human-spec-qa-${{ github.run_id }}", path: motionstudio/out/spec/qa.json, retention-days: 14 }
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      max-parallel: 20
+      matrix:
+        chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "human-spec-in-${{ github.run_id }}", path: /tmp/in }
+      - name: Blender 4.3.2 + deps
+        run: bash motionstudio/blender/install_blender.sh
+      - name: Cycles frames ${{ matrix.chunk }}
+        timeout-minutes: 290
+        run: python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage frames --quality "${{ inputs.quality }}" --chunk "${{ matrix.chunk }}" --frames_dir /tmp/frames
+      - uses: actions/upload-artifact@v4
+        with:
+          name: human-spec-frames-${{ github.run_id }}-${{ strategy.job-index }}
+          path: /tmp/frames/
+          retention-days: 2
+
+  encode:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "human-spec-in-${{ github.run_id }}", path: /tmp/in }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: human-spec-frames-${{ github.run_id }}-*
+          path: /tmp/frames
+          merge-multiple: true
+      - name: Encode shots + narration (edge-tts, espeak-ng fallback) + credits
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          python3 -m pip install -q pillow edge-tts
+          python3 motionstudio/human/render_spec.py --spec /tmp/in/spec.json --stage encode --quality "${{ inputs.quality }}" --frames_dir /tmp/frames
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-human-spec-${{ github.run_id }}
+          path: motionstudio/out/spec/
+          if-no-files-found: warn
+          retention-days: 14

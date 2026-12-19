@@ -2,8 +2,8 @@ name: Motion Human Director (opt-in prompt -> script + spec for review)
 # Stage C, step 1 of the script-driven human pipeline. Separate opt-in button; nothing else uses it.
 # prompt (Hindi/Hinglish/English) -> free LLM chain (studio/llm.py: Gemini -> Groq -> OpenRouter free; zero spend)
 # or the deterministic rule-based director -> validated Stage B spec.json + readable script.md artifact.
-# review_only=true (default) stops here so the script can be reviewed/edited. The multi-shot renderer for the
-# spec is Stage B work and NOT built yet (see docs/motion-human/HANDOFF.md); review_only=false currently also stops.
+# review_only=true (default) stops here so the script can be reviewed/edited. review_only=false hands the validated
+# spec to the Motion Human Spec Render workflow (motionstudio/human/render_spec.py) in the same run.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +18,11 @@ on:
         description: "Use the free LLM chain (false = rule-based director only)"
         type: boolean
         default: true
+      quality:
+        description: "Render quality when review_only=false: draft | standard | final"
+        type: choice
+        default: standard
+        options: [draft, standard, final]
 
 permissions:
   contents: read
@@ -26,6 +31,8 @@ jobs:
   director:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      spec: ${{ steps.spec.outputs.spec }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,6 +53,15 @@ jobs:
           name: human-director-${{ github.run_id }}
           path: motionstudio/out/human_director/
           retention-days: 14
-      - name: Render (Stage B multi-shot renderer not built yet)
-        if: ${{ !inputs.review_only }}
-        run: echo "::warning::Stage B spec renderer is not implemented yet; only the script/spec were produced. See docs/motion-human/HANDOFF.md."
+      - name: Hand the spec to the renderer
+        id: spec
+        run: |
+          python3 -c "import json;print('spec='+json.dumps(json.load(open('motionstudio/out/human_director/spec.json')),ensure_ascii=False,separators=(',',':')))" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: director
+    if: ${{ !inputs.review_only }}
+    uses: ./.github/workflows/motion-human-spec.yml
+    with:
+      spec: ${{ needs.director.outputs.spec }}
+      quality: ${{ inputs.quality }}

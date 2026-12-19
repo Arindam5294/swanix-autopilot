@@ -55,7 +55,7 @@ def main(brief_path):
     out["licences"]["MakeHuman base mesh, targets, default skeleton + weights"] = "CC0 1.0"
 
     sysd = os.path.join(cache, "mh_system")
-    want = [f"skins/{h.get('skin') or human_variety.default_skin(h)}/", f"hair/{h.get('hair', 'short02')}/",
+    want = [f"skins/{h.get('skin') or human_variety.default_skin(h)}/", *([f"hair/{h.get('hair', 'short02')}/"] if h.get("hair", "short02") else []),
             f"eyebrows/{h.get('eyebrows', 'eyebrow001')}/", f"eyelashes/{h.get('eyelashes', 'eyelashes01')}/",
             "eyes/high-poly/", "eyes/materials/"] + [f"clothes/{c if isinstance(c, str) else (c.get('item') or c.get('name'))}/" for c in h.get("clothes", ["male_casualsuit06", "shoes05"])]
     missing = [w for w in want if not os.path.isdir(os.path.join(sysd, w))]
