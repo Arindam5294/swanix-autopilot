@@ -26,13 +26,30 @@ import json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = json.load(open(os.path.join(HERE, "actions.json")))["actions"]
 ACTIONS = sorted(LIB)
-# CC0 MakeHuman system-asset folders (verified CC0 header at run time by human_setup.py)
-# folder names verified against the pack listing; which garment each casualsuit is (hoodie/jacket) is NOT yet
-# checked visually: confirm with a still before relying on the label.
+# CC0 MakeHuman system-asset folders (verified CC0 header at run time by human_setup.py). Labels checked against the
+# pack's own thumbnails (2026-12-19): casualsuit01 denim shirt + jeans, 02/04 blue long-sleeve tee + jeans,
+# 03 striped shirt + jeans, 05 quilted zip jacket + jeans, 06 white tee + jeans, elegantsuit01 black suit + tie,
+# worksuit01 denim overalls, female_elegantsuit01 striped blouse + pencil skirt (closest to a dress: the pack has no
+# dress), female_casualsuit01 tee + jeans, female_sportsuit01 crop tee + leggings. There is NO hoodie in the pack:
+# "hoodie" maps to the zip jacket. "part" = which piece colour_hex tints by default (all | top).
 OUTFITS = {"casual": ["male_casualsuit06", "shoes05"], "suit": ["male_elegantsuit01", "shoes02"],
-           "work": ["male_worksuit01", "shoes02"], "jacket": ["male_casualsuit02", "shoes05"],
-           "hoodie": ["male_casualsuit04", "shoes05"], "dress": ["female_elegantsuit01", "shoes03"],
+           "work": ["male_worksuit01", "shoes02"], "jacket": ["male_casualsuit05", "shoes05"],
+           "hoodie": ["male_casualsuit05", "shoes05"], "shirt": ["male_casualsuit03", "shoes01"],
+           "tshirt": ["male_casualsuit02", "shoes05"], "dress": ["female_elegantsuit01", "shoes03"],
            "female_casual": ["female_casualsuit01", "shoes03"], "sport": ["female_sportsuit01", "shoes03"]}
+OUTFIT_PART = {"casual": "top", "suit": "all", "work": "all", "jacket": "top", "hoodie": "top", "shirt": "top", "tshirt": "top",
+               "dress": "all", "female_casual": "top", "sport": "top"}
+
+
+def clothes_for(outfit, colour_hex=None):
+    """Brief clothes list for an outfit key, the garment tinted by colour_hex (top piece or whole garment)."""
+    items = list(OUTFITS[outfit])
+    if colour_hex:
+        key = "colour_hex" if OUTFIT_PART.get(outfit) == "all" else "top_hex"
+        items[0] = {"item": items[0], key: colour_hex}
+    return items
+
+
 HAIRS = {"short": "short02", "short_alt": "short04", "afro": "afro01", "bob": "bob02", "long": "long01", "ponytail": "ponytail01",
          "braid": "braid01", "none": None}
 SKINS = {"light": "young_caucasian_male2", "light_f": "young_caucasian_female", "medium": "young_asian_male",

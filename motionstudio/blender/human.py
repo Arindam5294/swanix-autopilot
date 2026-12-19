@@ -181,6 +181,108 @@ def cloth_material(name, mat, folder, rough=0.8, sheen=0.3):
     return m
 
 
+# ---------------------------------------------------------------- outfit colour override
+def garment(c):
+    """A clothes entry is a MakeHuman folder name or {"item": name, "colour_hex": "#rrggbb", "top_hex": .., "bottom_hex": ..}."""
+    if isinstance(c, dict):
+        return c.get("item") or c.get("name"), c
+    return c, {}
+
+
+def _lin(hexs):
+    h = hexs.lstrip("#")
+    srgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in srgb)
+
+
+def _tinted(base_mat, name, rgb, mean_lum):
+    """Copy of a cloth material whose base colour is the target colour, modulated by the texture's own luminance
+    (normalised to its mean over that part) so weave, seams, folds and the AO stay; normal map untouched."""
+    m = base_mat.copy(); m.name = name
+    nt = m.node_tree; N, L = nt.nodes, nt.links; b = N["Principled BSDF"]
+    src = b.inputs["Base Color"].links[0].from_socket if b.inputs["Base Color"].links else None
+    if src is None:
+        b.inputs["Base Color"].default_value = (*rgb, 1); return m
+    # if AO was multiplied in, read luminance after it (keeps the occlusion in the folds)
+    bw = N.new("ShaderNodeRGBToBW"); L.new(src, bw.inputs[0])
+    k = N.new("ShaderNodeMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = 1.0 / max(mean_lum, 0.03)
+    L.new(bw.outputs[0], k.inputs[0])
+    soft = N.new("ShaderNodeMapRange"); soft.clamp = True
+    soft.inputs["From Min"].default_value = 0.0; soft.inputs["From Max"].default_value = 1.8
+    soft.inputs["To Min"].default_value = 0.28; soft.inputs["To Max"].default_value = 1.45
+    L.new(k.outputs[0], soft.inputs["Value"])
+    mul = N.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
+    mul.inputs[6].default_value = (*rgb, 1)
+    comb = N.new("ShaderNodeCombineColor")
+    for i in range(3):
+        L.new(soft.outputs[0], comb.inputs[i])
+    L.new(comb.outputs[0], mul.inputs[7])
+    L.new(mul.outputs[2], b.inputs["Base Color"])
+    return m
+
+
+def _mean_lum(img, uvs):
+    """Mean linear luminance of the texture sampled at the given UVs (nearest pixel)."""
+    import numpy as np
+    if img is None or not uvs:
+        return 0.3
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    uv = np.array(uvs, dtype=np.float32) % 1.0
+    xs = np.clip((uv[:, 0] * w).astype(int), 0, w - 1); ys = np.clip((uv[:, 1] * h).astype(int), 0, h - 1)
+    c = px[ys, xs, :3]
+    return float(np.mean(c @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)))
+
+
+def recolour(ob, opts, height):
+    """Garment colour override. colour_hex tints the whole garment; top_hex / bottom_hex tint its upper or lower pieces
+    (MakeHuman suits are ONE mesh: shirt/jacket + trousers/skirt as separate connected pieces; a piece whose mean height
+    is above 0.5 x body height is 'top'). Returns {"top": n_faces, "bottom": n_faces} recoloured."""
+    top_hex = opts.get("top_hex") or opts.get("colour_hex"); bot_hex = opts.get("bottom_hex") or opts.get("colour_hex")
+    if not (top_hex or bot_hex) or not ob.data.materials:
+        return {}
+    me = ob.data; base = me.materials[0]
+    # connected pieces (union-find over shared vertices)
+    par = list(range(len(me.vertices)))
+
+    def f(i):
+        while par[i] != i:
+            par[i] = par[par[i]]; i = par[i]
+        return i
+    for p in me.polygons:
+        vs = list(p.vertices)
+        for v in vs[1:]:
+            a, c = f(vs[0]), f(v)
+            if a != c:
+                par[a] = c
+    zsum, n = {}, {}
+    for v in me.vertices:
+        r = f(v.index); zsum[r] = zsum.get(r, 0.0) + v.co.z; n[r] = n.get(r, 0) + 1
+    part = {r: ("top" if zsum[r] / n[r] > 0.5 * height else "bottom") for r in zsum}
+    img = None
+    b = base.node_tree.nodes.get("Principled BSDF")
+    for nd in base.node_tree.nodes:
+        if nd.type == "TEX_IMAGE" and nd.image and nd.image.colorspace_settings.name != "Non-Color":
+            img = nd.image; break
+    uvl = me.uv_layers.active
+    uvs = {"top": [], "bottom": []}
+    for p in me.polygons:
+        k = part[f(p.vertices[0])]
+        if uvl:
+            uvs[k].extend(tuple(uvl.data[li].uv) for li in p.loop_indices)
+    out = {}
+    slot = {}
+    for k, hx in (("top", top_hex), ("bottom", bot_hex)):
+        if hx and uvs[k] is not None:
+            me.materials.append(_tinted(base, f"{base.name}_{k}", _lin(hx), _mean_lum(img, uvs[k]) if img else 0.3))
+            slot[k] = len(me.materials) - 1
+    for p in me.polygons:
+        k = part[f(p.vertices[0])]
+        if k in slot:
+            p.material_index = slot[k]; out[k] = out.get(k, 0) + 1
+    return out
+
+
 def alpha_material(name, tex_path, base=None, rough=0.45, coat=0.0, aniso=0.0, darken=1.0):
     """Cards (hair, eyebrows, lashes): texture colour + its alpha; Cycles traces the transparency."""
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -309,11 +411,16 @@ def build(spec, A, name="human"):
         proxies.append(ob)
         return ob
 
-    for item in spec.get("clothes", []):
+    height = max(v[2] for v in VB)
+    for entry in spec.get("clothes", []):
+        item, gopts = garment(entry)
         kind = "clothes"
-        fit(kind, item, lambda folder, mat, item=item: cloth_material(item, mat, folder,
-                                                                       rough=0.55 if item.startswith("shoes") else 0.85,
-                                                                       sheen=0.0 if item.startswith("shoes") else 0.35))
+        ob = fit(kind, item, lambda folder, mat, item=item: cloth_material(item, mat, folder,
+                                                                            rough=0.55 if item.startswith("shoes") else 0.85,
+                                                                            sheen=0.0 if item.startswith("shoes") else 0.35))
+        rc = recolour(ob, gopts, height)
+        if rc:
+            REPORT.setdefault("recolour", {})[item] = {"faces": rc, **{k: gopts[k] for k in ("colour_hex", "top_hex", "bottom_hex") if gopts.get(k)}}
         if item.startswith("shoes"):  # hide the feet inside the shoes (no poke-through)
             for i, wd in enumerate(vw):
                 fw = sum(w for bn, w in wd.items() if bn.startswith(("foot", "toe")))
@@ -463,7 +570,7 @@ FINGER_GAIN = {2: 0.92, 3: 1.0, 4: 1.08, 5: 1.18}
 # MakeHuman's rest hand is fanned out (index/ring/pinky splay away from the middle finger). A relaxed hand rests with the
 # fingers nearly together, so the relaxed pose also adducts each finger's base toward the middle finger, in the palm
 # plane, by FINGER_CLOSE of its rest splay angle (capped at FINGER_CLOSE_MAX deg; the pinky keeps a little more gap).
-FINGER_CLOSE = 0.75
+FINGER_CLOSE = 0.9
 FINGER_CLOSE_MAX = 14.0
 FINGER_CLOSE_GAIN = {2: 1.0, 4: 1.0, 5: 0.85}
 

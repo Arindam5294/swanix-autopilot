@@ -49,7 +49,7 @@ def main(brief_path):
     sysd = os.path.join(cache, "mh_system")
     want = [f"skins/{h.get('skin', 'young_caucasian_male2')}/", f"hair/{h.get('hair', 'short02')}/",
             f"eyebrows/{h.get('eyebrows', 'eyebrow001')}/", f"eyelashes/{h.get('eyelashes', 'eyelashes01')}/",
-            "eyes/high-poly/", "eyes/materials/"] + [f"clothes/{c}/" for c in h.get("clothes", ["male_casualsuit06", "shoes05"])]
+            "eyes/high-poly/", "eyes/materials/"] + [f"clothes/{c if isinstance(c, str) else (c.get('item') or c.get('name'))}/" for c in h.get("clothes", ["male_casualsuit06", "shoes05"])]
     missing = [w for w in want if not os.path.isdir(os.path.join(sysd, w))]
     if missing:
         z = os.environ.get("MS_MH_ZIP") or os.path.join(cache, "makehuman_system_assets_cc0.zip")
