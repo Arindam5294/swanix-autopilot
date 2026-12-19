@@ -11,7 +11,10 @@ from ai import http  # same tiny JSON-over-HTTPS helper the rest of the repo use
 
 DEADLINE = [None]          # run.py sets DEADLINE[0] = epoch seconds; ask() stops retrying after it
 _COOL = {}                 # provider -> epoch until which we skip it
-_GEMINI_FOUND = []         # discovered Gemini model ids (if the configured one disappears)
+_GEMINI_FOUND = []         # discovered current Gemini Flash ids (models list API), best first
+_GEMINI_LITE = []          # discovered Flash-Lite ids, best first
+_GEMINI_DEAD = set()       # ids that answered 404 in this process
+_GEMINI_TRIED = [False]
 _OR_FREE = []              # discovered OpenRouter free models
 LAST = {"model": ""}
 
@@ -66,31 +69,63 @@ def _openai(url, key_env, model, prompt, system, max_tokens, temp):
 
 
 def gemini_models():
-    """Configured Gemini model first; if Google retired it, discover current Flash models from the API."""
-    pref = [m.strip() for m in os.environ.get("GEMINI_MODELS", "gemini-2.5-flash").split(",") if m.strip()]
-    return pref + [m for m in _GEMINI_FOUND if m not in pref]
+    """Gemini model ids to try, best first: GEMINI_MODELS (if set), then current Flash models discovered from the
+    models list API (Google retires ids such as gemini-2.5-flash for new keys: 404 "no longer available"), then the
+    -latest aliases. Discovery runs once per process, only when a key is present."""
+    pref = [m.strip() for m in os.environ.get("GEMINI_MODELS", "").split(",") if m.strip()]
+    _discover_gemini()
+    out = []
+    for m in pref + _GEMINI_FOUND + ["gemini-flash-latest"]:
+        if m not in out and m not in _GEMINI_DEAD:
+            out.append(m)
+    return out
+
+
+def gemini_lite():
+    """Cheapest current Flash-Lite id for the last-resort slot."""
+    _discover_gemini()
+    lite = [m for m in _GEMINI_LITE if m not in _GEMINI_DEAD]
+    return lite[0] if lite else "gemini-flash-lite-latest"
+
+
+def _gemini_ver(n):
+    v = re.findall(r"(\d+(?:\.\d+)?)", n)
+    return (float(v[0]) if v else 0, "preview" not in n, "latest" not in n)
 
 
 def _discover_gemini():
-    if _GEMINI_FOUND or not os.environ.get("GEMINI_API_KEY"):
+    if _GEMINI_TRIED[0] or not os.environ.get("GEMINI_API_KEY"):
         return
+    _GEMINI_TRIED[0] = True
     try:
-        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
-                                     headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-        d = json.loads(urllib.request.urlopen(req, timeout=30).read())
-        names = []
-        for m in d.get("models", []):
-            n = m["name"].split("/")[-1]
-            if "generateContent" not in m.get("supportedGenerationMethods", []):
-                continue
-            if "flash" in n and not re.search(r"image|tts|live|audio|embed|exp|thinking|8b", n):
-                names.append(n)
-        def ver(n):
-            v = re.findall(r"(\d+(?:\.\d+)?)", n)
-            return (float(v[0]) if v else 0, "lite" not in n, "preview" not in n)
-        _GEMINI_FOUND.extend(sorted(set(names), key=ver, reverse=True)[:3])
+        names, tok = [], ""
+        for _ in range(5):
+            url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" + (f"&pageToken={tok}" if tok else "")
+            req = urllib.request.Request(url, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+            d = json.loads(urllib.request.urlopen(req, timeout=30).read())
+            for m in d.get("models", []):
+                n = m["name"].split("/")[-1]
+                if "generateContent" not in m.get("supportedGenerationMethods", []):
+                    continue
+                if "flash" in n and not re.search(r"image|tts|live|audio|embed|exp|thinking|8b|native|computer", n):
+                    names.append(n)
+            tok = d.get("nextPageToken", "")
+            if not tok:
+                break
+        names = sorted(set(names), key=_gemini_ver, reverse=True)
+        _GEMINI_FOUND.extend([n for n in names if "lite" not in n][:3])
+        _GEMINI_LITE.extend([n for n in names if "lite" in n][:2])
+        print("   gemini models:", ", ".join(_GEMINI_FOUND + _GEMINI_LITE) or "none listed")
     except Exception as e:
         print("   gemini discovery failed:", _scrub(e))
+
+
+def _gemini_404(model, body):
+    """Mark a retired id dead; if Google names a replacement ("use models/X"), try that first."""
+    _GEMINI_DEAD.add(model)
+    m = re.search(r"models/([a-z0-9.\-]+flash[a-z0-9.\-]*)", body.replace(f"models/{model}", ""))
+    if m and m.group(1) not in _GEMINI_FOUND and m.group(1) not in _GEMINI_DEAD:
+        (_GEMINI_LITE if "lite" in m.group(1) else _GEMINI_FOUND).insert(0, m.group(1))
 
 
 def openrouter_free():
@@ -137,8 +172,8 @@ def chain(max_tokens):
     for m in openrouter_free():
         out.append((f"openrouter:{m}", "openrouter:" + m, lambda p, s, t, m=m: _openai(
             "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", m, p, s, min(max_tokens, 60000), t)))
-    out.append(("gemini:gemini-2.5-flash-lite", "gemini-lite",
-                lambda p, s, t: _gemini("gemini-2.5-flash-lite", p, s, min(max_tokens * 2, 65000), t)))
+    gl = gemini_lite()
+    out.append((f"gemini:{gl}", "gemini-lite", lambda p, s, t: _gemini(gl, p, s, min(max_tokens * 2, 65000), t)))
     out.append(("groq:openai/gpt-oss-20b", "groq20", lambda p, s, t: _openai(
         "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", "openai/gpt-oss-20b", p, s, min(max_tokens, 60000), t)))
     return out
@@ -148,7 +183,12 @@ def ask(prompt, system="", max_tokens=16000, check=None, temp=0.5, rounds=2, lab
     """Return check(text) (or text) from the first model whose answer passes. Raises AIError."""
     last = "no provider tried"
     for rnd in range(rounds):
-        for name, prov, fn in chain(max_tokens):
+        todo, tried = chain(max_tokens), set()
+        while todo:
+            name, prov, fn = todo.pop(0)
+            if name in tried:
+                continue
+            tried.add(name)
             if _COOL.get(prov, 0) > time.time():
                 continue
             if _left() < 60:
@@ -167,14 +207,18 @@ def ask(prompt, system="", max_tokens=16000, check=None, temp=0.5, rounds=2, lab
             except urllib.error.HTTPError as e:
                 body = ""
                 try:
-                    body = e.read().decode()[:200]
+                    body = e.read().decode()[:600]
                 except Exception:
                     pass
-                last = f"{name}: HTTP {e.code} {body}"
+                last = f"{name}: HTTP {e.code} {body[:200]}"
                 if e.code in (429, 503, 529, 500, 502):
                     _COOL[prov] = time.time() + (90 if e.code == 429 else 45)
-                elif e.code == 404 and prov == "gemini":
+                elif e.code == 404 and prov.startswith("gemini"):
+                    _gemini_404(name.split(":", 1)[1], body)
                     _discover_gemini()
+                    # retry right away with the current ids (before the other providers), not only next round
+                    fresh = [c for c in chain(max_tokens) if c[1].startswith("gemini") and c[0] not in tried]
+                    todo[:0] = [c for c in fresh if c[1] == prov]
                 elif e.code in (400, 401, 403) and prov.startswith("gemini"):
                     _COOL[prov] = time.time() + 3600
             except Exception as e:
