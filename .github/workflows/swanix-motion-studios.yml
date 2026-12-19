@@ -896,12 +896,13 @@ jobs:
         IN_PROMPT: ${{ fromJSON(needs.route.outputs.cfg).prompt }}
         IN_LLM: ${{ fromJSON(needs.route.outputs.cfg).use_llm }}
         IN_DUR: ${{ fromJSON(needs.route.outputs.cfg).duration }}
+        IN_ASPECT: ${{ fromJSON(needs.route.outputs.cfg).aspect }}
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       run: |
         ARGS=""; [ "$IN_LLM" = "true" ] || ARGS="--no-llm"
-        python3 motionstudio/human/director.py --prompt "$IN_PROMPT" --duration "${IN_DUR:-30}" --out motionstudio/out/human_director $ARGS
+        python3 motionstudio/human/director.py --prompt "$IN_PROMPT" --duration "${IN_DUR:-30}" --aspect "${IN_ASPECT:-16:9}" --out motionstudio/out/human_director $ARGS
         cat motionstudio/out/human_director/script.md >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-artifact@v4
       with:
