@@ -157,8 +157,10 @@ def main():
     ap.add_argument("--prompt", required=True); ap.add_argument("--out", default="motionstudio/out/human_director")
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--duration", type=float, default=30, help="target film seconds")
+    ap.add_argument("--aspect", default="16:9", choices=["16:9", "9:16", "1:1"])
     a = ap.parse_args()
     sp, issues = direct(a.prompt, not a.no_llm, a.duration)
+    sp["size"] = {"16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080]}[a.aspect]   # vertical reels render vertical
     os.makedirs(a.out, exist_ok=True)
     sp["validator_fixes"] = issues
     json.dump(sp, open(os.path.join(a.out, "spec.json"), "w"), indent=1, ensure_ascii=False)
